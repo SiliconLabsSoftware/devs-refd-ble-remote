@@ -39,6 +39,6 @@ jobs:
       - name: Check Code Convention
         uses: SiliconLabsSoftware/devs-coding-convention-tool@master
         with:
-          exclude-regex: '.*lis2d(e|w)12_reg\.(c|h)'
+          exclude-regex: '.*lis2d(e|w)12_reg\.(c|h)|.*lsm6dsm_reg\.(c|h)|projects/[^/]+/.*\.pintool|projects/[^/]+/cmake_gcc/.*|resources/mermaid/.*'
           codespell-ignore-words: "ths,_ths,.ths"
           codespell-skip-paths: ""

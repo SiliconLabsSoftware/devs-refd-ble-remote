@@ -13,6 +13,9 @@ on:
         required: true
         default: 'main'
 
+env:
+  IMAGE_TAG: ${{ github.event.repository.name }}-build-env:${{ github.sha }}
+
 jobs:
   FW_build:
     runs-on: ubuntu-24.04
@@ -24,17 +27,33 @@ jobs:
           ref: ${{ github.event.inputs.branch }}
 
       - name: Build Docker Image
-        run: docker build -t ${{ github.event.repository.name }}-build-env:latest .
+        run: docker build -t "$IMAGE_TAG" .
 
-      - name: Run Docker Container
+      - name: Build Firmware in Docker (HW_VERSION matrix)
         run: |
-          for i in {1..3}; do
-            echo "Building with PRJ_MACROS=-D_HW_CNF_HW_VERSION=$i"
+          set -e
+          # Add "<target>|<HW_VERSION>|<space-separated macros>" entries as needed.
+          BUILD_CONFIGS=(
+            "all|THUNDERBOARD|"
+            "all|REMOTE_V1|"
+            "all|REMOTE_V2|"
+            "all|REMOTE_ADVANCED_V1|"
+            "transmitter_app|REMOTE_ADVANCED_V1|-DSYS_CNF_VOICE_AI_CONTROL_ENABLE=0"
+            "transmitter_app|REMOTE_ADVANCED_V1|-DSYS_CNF_VOICE_AI_CONTROL_ENABLE=1"
+          )
+          in_docker() {
             docker run --rm \
-              -v ${{ github.workspace }}:/${{ github.event.repository.name }}/ \
-              -w /${{ github.event.repository.name }}/ \
-              ${{ github.event.repository.name }}-build-env:latest \
-              /bin/bash -c "make all TYPE=debug PRJ_MACROS=-D_HW_CNF_HW_VERSION=$i && make all TYPE=release PRJ_MACROS=-D_HW_CNF_HW_VERSION=$i"
+              -v "${{ github.workspace }}:/${{ github.event.repository.name }}/" \
+              -w "/${{ github.event.repository.name }}/" \
+              "$IMAGE_TAG" "$@"
+          }
+          for build in "${BUILD_CONFIGS[@]}"; do
+            IFS='|' read -r target hw_version macros <<< "$build"
+            for type in debug release; do
+              echo "Building $target TYPE=$type HW_VERSION=$hw_version PRJ_MACROS=$macros"
+              in_docker make "$target" TYPE="$type" HW_VERSION="$hw_version" PRJ_MACROS="$macros"
+              in_docker make clean
+            done
           done
 
       - name: Clean up Docker & workspace
@@ -44,7 +63,7 @@ jobs:
           docker run -u root --rm \
           -v ${{ github.workspace }}:/${{ github.event.repository.name }}/ \
           -w /${{ github.event.repository.name }}/ \
-          ${{ github.event.repository.name }}-build-env:latest /bin/bash -c " \
+          "$IMAGE_TAG" /bin/bash -c " \
           git config --global --add safe.directory /${{ github.event.repository.name }} \
           && git clean -ffdx "
           echo "Cleanup complete"
