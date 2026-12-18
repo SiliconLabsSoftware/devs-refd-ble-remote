@@ -1,3 +1,6 @@
+## @file ui/ui.py
+# @brief UI event types, handlers, and base interface.
+# @ingroup receiver_on_host
 import asyncio
 import threading
 import atexit
@@ -18,7 +21,10 @@ class EventHandlers:
                  audio_stop: Callable[[], None] = None,
                  ir_start: Callable[[], bool] = None,
                  ir_stop: Callable[[], bool] = None,
-                 ai_analyze: Callable[[], None] = None):
+                 ai_analyze: Callable[[], None] = None,
+                 pointer_enable: Callable[[float, float], None] = None,
+                 pointer_disable: Callable[[], None] = None,
+                 wake_mode: Callable[['WakeWordMode'], None] = None):
         self.scan = scan
         self.connect = connect
         self.disconnect = disconnect
@@ -27,6 +33,9 @@ class EventHandlers:
         self.ir_start = ir_start
         self.ir_stop = ir_stop
         self.ai_analyze = ai_analyze
+        self.pointer_enable = pointer_enable
+        self.pointer_disable = pointer_disable
+        self.wake_mode = wake_mode
 
 class EventType(Enum):
     """Asynchronous event types for the UI and event bus."""
@@ -46,9 +55,18 @@ class EventType(Enum):
     AI_ANALYSIS = auto()
     AI_ERROR = auto()
     AI_BUTTON_STATE_CHANGED = auto()
+    WAKE_WORD_DETECTION = auto()
+    WAKE_WORD_CONTROL_STATE = auto()
     AUDIO_PLAYING_STATE = auto()
     AUDIO_STOPPED_STATE = auto()
     IR_HANDLER_READY = auto()
+    POINTER_POSITION = auto()
+
+class WakeWordMode(Enum):
+    """Wake word detection modes of the remote."""
+    ALWAYS_ON = "Always on"
+    SLEEP = "Sleep"
+    DISABLED = "Disabled"
 
 class ButtonId(Enum):
     """Button ID enumeration for remote control buttons."""

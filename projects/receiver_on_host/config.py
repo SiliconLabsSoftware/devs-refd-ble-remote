@@ -1,3 +1,6 @@
+## @file config.py
+# @brief Host receiver configuration and BLE characteristic definitions.
+# @ingroup receiver_on_host
 import json
 import os
 
@@ -19,7 +22,16 @@ _REMOTE_CHARACTERISTICS = {
     "LedBacklight": "b10700cf-9f63-4db3-9d22-a767b9ec3831",
     "ForceKey": "a788971a-0ef3-449e-a10b-e58f9f4eae72",
     "Accelerometer": "9a964383-63e8-47bb-a32c-8590d1685ae4",
-    "AccelerometerThreshold": "e8dc605b-6518-4cf7-a1d0-60f0e54f6e6a"
+    "AccelerometerThreshold": "e8dc605b-6518-4cf7-a1d0-60f0e54f6e6a",
+    "ImuSensorData": "d21cb8e5-70f9-4773-a166-e69fb6e82707",
+    "ImuSensorConfig": "5400c0bc-8a8b-46f8-8eec-9181df2b6616",
+    "ImuSamplingStart": "1bc26062-0aa3-4f85-b4c0-6da2ea4fbc2f",
+    "ImuSamplingEnable": "b2b86898-831a-42f0-ae18-6b37d968de8a",
+    "VoiceAiDetection": "eca5128f-0d40-4be3-92fd-599c2b21f455",
+    "AudioWakeEnable": "2356c90c-9bd2-4cea-a0d2-ca509813e49d",
+    "VoiceAiEnable": "3746ff5f-f348-40a6-a032-00745714a0a6",
+    "VoiceAiStartStop": "54cfb6b5-973b-4cf4-ade9-06a26c10ec99",
+    "AudioWakeStartStop": "ef8cff2a-e10d-44cf-9884-fe6a03729d96"
 }
 
 _AUDIO_FILE_PATH = "recording.wav"

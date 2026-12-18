@@ -1,7 +1,11 @@
+## @file ui/tkinter/controlbar_pane.py
+# @brief Tkinter remote control bar pane.
+# @ingroup receiver_on_host
 import threading
 import tkinter as tk
 from tkinter import ttk
 import queue
+from typing import Callable, Optional
 from ui.ui import EventHandlers
 from log import get_logger
 
@@ -36,7 +40,20 @@ class ControlBarPane(ttk.Frame):
 
         self.connect_button = ttk.Button(self, text="Connect", command=self.connect_to_device, state=tk.DISABLED)
         self.connect_button.grid(row=0, column=2, padx=(5, 0))
+
+        self._pointer_command: Optional[Callable[[], None]] = None
+        self.pointer_button = ttk.Button(self, text="Pointer Demo",
+                                         command=self._on_pointer_click, state=tk.DISABLED)
+        self.pointer_button.grid(row=0, column=3, padx=(5, 0))
+
         self.update_dropdown()
+
+    def set_pointer_command(self, command: Optional[Callable[[], None]]) -> None:
+        self._pointer_command = command
+
+    def _on_pointer_click(self) -> None:
+        if self._pointer_command is not None:
+            self._pointer_command()
 
     def _start_queue_processor(self):
         """Start the queue processor for macOS thread-safe UI updates."""
@@ -140,10 +157,12 @@ class ControlBarPane(ttk.Frame):
         if connected:
             self.connect_button.config(text="Disconnect", command=self.disconnect_from_device)
             self.scan_button.config(state=tk.DISABLED)
+            self.pointer_button.config(state=tk.NORMAL)
             logger.debug1(" UI set to connected state")
         else:
             self.connect_button.config(text="Connect", command=self.connect_to_device)
             self.scan_button.config(state=tk.NORMAL)
+            self.pointer_button.config(state=tk.DISABLED)
             logger.debug1(" UI set to disconnected state")
 
     def connect_to_device(self):

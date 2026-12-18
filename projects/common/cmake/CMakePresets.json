@@ -22,7 +22,8 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_CONFIGURATION_TYPES": "Debug",
-        "CMAKE_C_FLAGS_DEBUG": "-DDEBUG=1"
+        "CMAKE_C_FLAGS_DEBUG": "-DDEBUG=1",
+        "CMAKE_CXX_FLAGS_DEBUG": "-DDEBUG=1"
       }
     },
     {

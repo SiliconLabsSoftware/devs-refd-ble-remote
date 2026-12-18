@@ -1,3 +1,6 @@
+## @file audio/player.py
+# @brief Platform audio playback adapter.
+# @ingroup receiver_on_host
 import os
 import threading
 from typing import Optional

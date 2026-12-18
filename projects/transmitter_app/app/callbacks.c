@@ -20,14 +20,17 @@
 #include <stddef.h>
 #include <errno.h>
 #include "sl_acc.h"
+#include "sl_imu.h"
 #include "sl_log.h"
 #include "sl_ble.h"
+#include "sl_buzzer.h"
 #include "led_activity.h"
 #include "led_backlight.h"
 #include "voice.h"
 #include "key_handler.h"
 #include "sl_key_matrix.h"
 #include "sl_battery_meas.h"
+#include "sl_drv_mic.h"
 
 // Macros ----------------------------------------------------------------------
 typedef enum {
@@ -45,6 +48,7 @@ static int callback_on_voice_ble_write(sl_ble_characteristic_id_t characteristic
 static int callback_on_battery_ble_read(sl_ble_characteristic_id_t characteristic, void *buffer, size_t *size);
 static int callback_on_led_ble_write(void (*led_test_set)(bool test_enable, bool led_on), callback_ble_led_test_state_t state);
 static int callback_on_led_ble_read(bool (*test_is_on)(void), bool (*led_is_on)(void), void *buffer, size_t *size);
+static int callback_on_buzzer_command(uint16_t repeat_count);
 
 // Private variables -----------------------------------------------------------
 static key_handler_config_id_t callback_ble_last_key_config_id = KEY_HANDLER_CONFIG_ID_ALLOWED_KEY_BITFIELD_BLE;
@@ -70,11 +74,12 @@ int sl_ble_characteristic_on_read_event(sl_ble_characteristic_id_t characteristi
       }
       break;
 
-    case SL_BLE_CID_KEY_STATUS:
+    case SL_BLE_CID_KEY_STATUS: {
       key_handler_info_t info = { 0 };
       key_handler_get_info(&info);
       ret = callback_ble_read_result_copy(&info, sizeof(info), buffer, size);
       break;
+    }
     case SL_BLE_CID_KEY_CONFIG:
       if (buffer && size && *size >= (KEY_HANDLER_MAX_SUPPORTED_KEYS + 1)) {
         ret = key_handler_config_get(callback_ble_last_key_config_id, buffer, size);
@@ -87,6 +92,34 @@ int sl_ble_characteristic_on_read_event(sl_ble_characteristic_id_t characteristi
     case SL_BLE_CID_TEST_LED_TX:
       ret = callback_on_led_ble_read(sl_led_activity_test_is_enabled, sl_led_activity_is_on, buffer, size);
       break;
+
+    case SL_BLE_CID_CONTROL_VOICE_AI_ENABLE: {
+      bool enabled = voice_ai_is_enabled();
+      ret = callback_ble_read_result_copy(&enabled, sizeof(enabled), buffer, size);
+      break;
+    }
+    case SL_BLE_CID_CONTROL_AUDIO_WAKE_ENABLE: {
+      bool enabled = sl_drv_mic_wake_is_enabled();
+      ret = callback_ble_read_result_copy(&enabled, sizeof(enabled), buffer, size);
+      break;
+    }
+    case SL_BLE_CID_TEST_IMU_SAMPLING_START: {
+      bool active = sl_imu_sampling_is_active();
+      ret = callback_ble_read_result_copy(&active, sizeof(active), buffer, size);
+      break;
+    }
+
+    case SL_BLE_CID_IMU_SENSOR_CONFIG: {
+      sl_imu_config_t config;
+      ret = sl_imu_get_config(&config);
+      ret = ret ? ret : callback_ble_read_result_copy(&config, sizeof(config), buffer, size);
+      break;
+    }
+    case SL_BLE_CID_CONTROL_IMU_SAMPLING_ENABLE: {
+      bool enabled = sl_imu_sampling_is_enabled();
+      ret = callback_ble_read_result_copy(&enabled, sizeof(enabled), buffer, size);
+      break;
+    }
 
     default:
       break; // Operation not supported
@@ -158,6 +191,48 @@ int sl_ble_characteristic_on_write_event(sl_ble_characteristic_id_t characterist
       }
       break;
 
+    case SL_BLE_CID_CONTROL_BUZZER:
+      if (size >= sizeof(uint16_t)) {
+        ret = callback_on_buzzer_command(*((uint16_t *)buffer));
+      }
+      break;
+
+    case SL_BLE_CID_CONTROL_VOICE_AI_ENABLE:
+      if (buffer && size >= sizeof(bool)) {
+        ret = voice_ai_set_enabled(*((const bool *)buffer));
+      }
+      break;
+
+    case SL_BLE_CID_CONTROL_VOICE_AI_START_STOP:
+      if (buffer && size == sizeof(bool)) {
+        ret = *((const bool *)buffer) ? voice_ai_start() : voice_ai_stop();
+      }
+      break;
+
+    case SL_BLE_CID_TEST_IMU_SAMPLING_START:
+      if (buffer && size) {
+        bool on = *((const bool *)buffer);
+        ret = on ? sl_imu_sampling_start() : sl_imu_sampling_stop();
+      }
+      break;
+    case SL_BLE_CID_CONTROL_IMU_SAMPLING_ENABLE:
+      if (buffer && size >= 1) {
+        ret = sl_imu_sampling_enable(*((const bool *)buffer));
+      }
+      break;
+
+    case SL_BLE_CID_CONTROL_AUDIO_WAKE_ENABLE:
+      if (size ) {
+        ret = sl_drv_mic_wake_enable(*((const bool *)buffer));
+      }
+      break;
+
+    case SL_BLE_CID_CONTROL_AUDIO_WAKE_START_STOP:
+      if (buffer && size == sizeof(bool)) {
+        ret = *((const bool *)buffer) ? sl_drv_mic_wake_start() : sl_drv_mic_wake_stop();
+      }
+      break;
+
     default:
       break; // Operation not supported
   }
@@ -187,9 +262,9 @@ static int callback_on_voice_ble_write(sl_ble_characteristic_id_t characteristic
 
   if (characteristic == SL_BLE_CID_TEST_VOICE_RECORD) {
     if (*value && !is_recording) {
-      voice_start();
+      voice_stream_start();
     } else if (!(*value) && is_recording) {
-      voice_stop();
+      voice_stream_stop();
     } else {
       sc = -EINVAL; // Invalid argument
     }
@@ -211,6 +286,11 @@ static int callback_on_voice_ble_write(sl_ble_characteristic_id_t characteristic
     sc = -ENOTSUP; // Operation not supported
   }
   return sc;
+}
+
+void sl_i2c_transfer_complete(uint8_t i2c_number, int result)
+{
+  sl_imu_on_i2c_transfer_complete(i2c_number, result);
 }
 
 void sl_battery_meas_on_complete(uint32_t microvolt)
@@ -267,4 +347,20 @@ static int callback_on_led_ble_read(bool (*test_is_on)(void), bool (*led_is_on)(
                       ? CALLBACK_BLE_LED_TEST_STATE_AUTO : led_is_on()
                       ? CALLBACK_BLE_LED_TEST_STATE_ON : CALLBACK_BLE_LED_TEST_STATE_OFF;
   return callback_ble_read_result_copy(&led_state, sizeof(led_state), buffer, size);
+}
+
+static int callback_on_buzzer_command(uint16_t repeat_count)
+{
+  int ret = 0;
+
+  if (repeat_count == 0) {
+    ret = sl_buzzer_stop();
+  } else if (repeat_count == UINT16_MAX) {
+    ret = sl_buzzer_play(&sl_buzzer_pattern_find_my_remote, SL_BUZZER_REPEAT_COUNT_INFINITE);
+  } else if (repeat_count > UINT8_MAX) {
+    ret = sl_buzzer_play(&sl_buzzer_pattern_find_my_remote, UINT8_MAX);
+  } else {
+    ret = sl_buzzer_play(&sl_buzzer_pattern_find_my_remote, repeat_count);
+  }
+  return ret;
 }

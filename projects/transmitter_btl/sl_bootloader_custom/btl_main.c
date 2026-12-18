@@ -17,6 +17,7 @@
 
 #include "config/btl_config.h"
 #include "api/btl_interface.h"
+#include "btl_core_cfg.h"
 
 #include "core/btl_core.h"
 #include "core/btl_helper.h"
@@ -39,6 +40,11 @@
 #include "gpio/ezsp-gpio-activation/btl_ezsp_gpio_activation.h"
 #endif
 
+#ifdef BTL_EM4_GPIO_RETENTION
+#error BTL_EM4_GPIO_RETENTION is NOT supported in this project!
+#include "em4-gpio-retention/btl_em4_gpio_retention.h"
+#endif
+
 #ifdef BOOTLOADER_SUPPORT_STORAGE
 #include "storage/btl_storage.h"
 #include "storage/bootloadinfo/btl_storage_bootloadinfo.h"
@@ -54,6 +60,9 @@
 #include "em_chip.h"
 #include "em_emu.h"
 #include "em_rmu.h"
+#if BOOTLOADER_UPGRADE_WATCHDOG
+#include "em_wdog.h"
+#endif
 #if defined(_SILICON_LABS_32B_SERIES_2)
 #include "fih.h"
 #endif
@@ -114,8 +123,12 @@ __STATIC_INLINE void lockBootloaderArea(void)
 }
 #endif
 
-#if defined(BOOTLOADER_APPLOADER) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
-  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9)
+#if defined(BOOTLOADER_APPLOADER)                 \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_13)
 __STATIC_INLINE void configureSMUToDefault(void)
 {
 #if defined(CMU_CLKEN1_SMU)
@@ -148,10 +161,13 @@ __STATIC_INLINE void configureSMUToDefault(void)
   CMU->CLKEN1_CLR = CMU_CLKEN1_SMU;
 #endif
 }
-#endif // BOOTLOADER_APPLOADER || _SILICON_LABS_32B_SERIES_2_CONFIG_5 || _SILICON_LABS_32B_SERIES_2_CONFIG_6 || _SILICON_LABS_32B_SERIES_2_CONFIG_8 || _SILICON_LABS_32B_SERIES_2_CONFIG_9
+#endif // BOOTLOADER_APPLOADER || _SILICON_LABS_32B_SERIES_2_CONFIG_[5,6,8,9,13]
 
-#if defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
-  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9)
+#if defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5)  \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_13)
 __STATIC_INLINE void configureSMU(void)
 {
 #if defined(CMU_CLKEN1_SMU)
@@ -180,13 +196,38 @@ __STATIC_INLINE void configureSMU(void)
   CMU->CLKEN1_CLR = CMU_CLKEN1_SMU;
 #endif
 }
-#endif // _SILICON_LABS_32B_SERIES_2_CONFIG_5 | _SILICON_LABS_32B_SERIES_2_CONFIG_6 | _SILICON_LABS_32B_SERIES_2_CONFIG_8 | _SILICON_LABS_32B_SERIES_2_CONFIG_9
+#endif // _SILICON_LABS_32B_SERIES_2_CONFIG_[5,6,8,9,13]
 
 void HardFault_Handler(void)
 {
   BTL_DEBUG_PRINTLN("Fault          ");
+#if defined(BTL_EM4_GPIO_RETENTION)
+  // Set BURAM reset reason for fatal error
+  btl_em4GpioRetentionSetResetReason(BURAM_RESET_REASON_FATAL);
+  configureBurtcAndEnterEM4();
+#else
   reset_resetWithReason(BOOTLOADER_RESET_REASON_FATAL);
+#endif
 }
+
+#if BOOTLOADER_UPGRADE_WATCHDOG
+static void initWDOG(void)
+{
+  CMU_ClockEnable(cmuClock_WDOG0, true);
+  WDOG_Init_TypeDef wdogInit = WDOG_INIT_DEFAULT;
+  CMU_ClockSelectSet(cmuClock_WDOG0, cmuSelect_ULFRCO);
+  wdogInit.debugRun = false;
+  wdogInit.perSel = BOOTLOADER_UPGRADE_WATCHDOG_PERIOD;
+
+  WDOGn_Init(WDOG0, &wdogInit);
+}
+
+static void disable_watchdog(void)
+{
+  WDOGn_Enable(WDOG0, false);   // disable WDOG0
+  WDOGn_SyncWait(WDOG0);        // wait for LF domain sync
+}
+#endif
 
 // Main Bootloader implementation
 
@@ -220,18 +261,59 @@ int main(void)
 #endif
 
 #ifdef BOOTLOADER_SUPPORT_STORAGE
+#if BOOTLOADER_UPGRADE_WATCHDOG
+  // Initialize the upgrade watchdog timer before proceeding to apply a FW upgrade
+  initWDOG();
+#endif
+
   // If the bootloader supports storage, first attempt to apply an existing
   // image from storage.
   ret = storage_main();
+#if BOOTLOADER_UPGRADE_WATCHDOG
+  // Disable the upgrade watchdog after storage processing to prevent
+  // unintended resets during EM4/reset handoff or during extended
+  // communication/download operations.
+  disable_watchdog();
+#endif
 
   if (ret == BOOTLOADER_OK) {
+#if defined(BTL_EM4_GPIO_RETENTION)
+    // Firmware upgrade from storage successful. reset the reset counter
+    if (btl_em4GpioRetentionCounterEnabled()) {
+      btl_em4GpioRetentionCounterInvalidate();
+    }
+    // Configure BURTC for EM4 wakeup and enter EM4
+    btl_em4GpioRetentionSetResetReason(BURAM_RESET_REASON_GO);
+    configureBurtcAndEnterEM4();
+#else
     // Firmware upgrade from storage successful. Disable the reset counter
     // and return to application
     if (reset_resetCounterEnabled()) {
       reset_disableResetCounter();
     }
+    // Continue with normal reset flow
     reset_resetWithReason(BOOTLOADER_RESET_REASON_GO);
+#endif
   } else {
+#if defined(BTL_EM4_GPIO_RETENTION)
+    // BURAM Reset Counter Logic for EM4 GPIO Retention
+    if (!btl_em4GpioRetentionCounterEnabled()) {
+      // Start counting the number of consecutive resets after the first reset
+      btl_em4GpioRetentionCounterEnable();
+    }
+
+    // Stop after three consecutive resets (the first one counts as 0)
+    if (btl_em4GpioRetentionCounterGet() >= 2) {
+      // If the system is not able to recover from a fault, wait in a busy loop
+      BTL_DEBUG_PRINTLN("EM4 GPIO retention reset loop detected. Stopping...");
+      btl_em4GpioRetentionCounterInvalidate();
+      while (1) {
+        // Wait...
+      }
+    } else {
+      btl_em4GpioRetentionCounterIncrement();
+    }
+#else
     if (!reset_resetCounterEnabled()) {
       // Start counting the number of consecutive resets after the first reset
       reset_enableResetCounter();
@@ -255,6 +337,7 @@ int main(void)
     for (volatile int i = 800000; i > 0; i--) {
       // Do nothing
     }
+#endif
   }
 #endif
 
@@ -340,6 +423,9 @@ const MainBootloaderTable_t mainStageTable = {
 #if defined(BOOTLOADER_INTERFACE_TRUSTZONE_AWARE)
                    | BOOTLOADER_CAPABILITY_PERIPHERAL_LIST
 #endif
+#if defined(BTL_EM4_GPIO_RETENTION)
+                   | BOOTLOADER_CAPABILITY_EM4_GPIO_RETENTION
+#endif
                    ),
   .init = &btl_init,
   .deinit = &btl_deinit,
@@ -406,17 +492,17 @@ const ApplicationProperties_t sl_app_properties = {
  */
 void SystemInit2(void)
 {
-#if defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
-  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9)
+#if defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5)  \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9) \
+  || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_13)
   configureSMU();
-#endif // _SILICON_LABS_32B_SERIES_2_CONFIG_5 || _SILICON_LABS_32B_SERIES_2_CONFIG_6 || _SILICON_LABS_32B_SERIES_2_CONFIG_8 || _SILICON_LABS_32B_SERIES_2_CONFIG_9
+#endif // _SILICON_LABS_32B_SERIES_2_CONFIG_[5,6,8,9,13]
 
 #if defined(TEST_BOOTLOADER_RAM_CLEAN_UP)
   ram_clean_up_test();
 #endif
-
-  // Initialize debug before first debug print
-  BTL_DEBUG_INIT();
 
   // Assumption: We should enter the app
   volatile bool enterApp = true;
@@ -436,6 +522,26 @@ void SystemInit2(void)
     enterApp = false;
     verifyApp = false;
   }
+#elif defined(BTL_EM4_GPIO_RETENTION)
+// Enable BURAM clock for EM4 GPIO retention operations
+#if defined(_CMU_CLKEN0_MASK)
+  CMU->CLKEN0_SET = CMU_CLKEN0_BURAM;
+#endif
+  if (btl_em4GpioRetentionIsWakeup()) {
+    // Read BURAM and validate contents using the signature
+    int32_t validation_result = btl_em4GpioRetentionValidateAndRestore();
+
+    // If validation fails, unlatch EM4 GPIO retention
+    if (validation_result != BOOTLOADER_OK) {
+      btl_em4GpioRetentionUnlatch();
+    }
+
+    // If reset reason indicates bootloader entry, proceed with OTA upgrade flow
+    if (btl_em4GpioRetentionEnterBootloader()) {
+      enterApp = false;
+      verifyApp = false;
+    }
+  }
 #else
   if (enterBootloader()) {
     // We want to enter the bootloader, app doesn't need to be verified
@@ -454,10 +560,6 @@ void SystemInit2(void)
     sl_recovery_deinit();
   }
 
-  // RMU_GetResetCause() description states:
-  // "To be useful, the reset cause must be cleared by software before a new reset occurs"
-  RMU_ResetCauseClear();
-
   uint32_t startOfAppSpace = (uint32_t)mainStageTable.startOfAppSpace;
 
   // Sanity check application program counter
@@ -465,10 +567,19 @@ void SystemInit2(void)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Warray-bounds"
 #endif
+
+  // Initialize debug before first debug print
+  BTL_DEBUG_INIT();
+
   uint32_t pc = *(uint32_t *)(startOfAppSpace + 4);
   if (pc == 0xFFFFFFFF) {
     // Sanity check failed; enter the bootloader
+#if defined(BTL_EM4_GPIO_RETENTION)
+    // Set BURAM reset reason for bad app
+    btl_em4GpioRetentionSetResetReason(BURAM_RESET_REASON_BADAPP);
+#else
     reset_setResetReason(BOOTLOADER_RESET_REASON_BADAPP);
+#endif
     enterApp = false;
     verifyApp = false;
   }
@@ -479,6 +590,7 @@ void SystemInit2(void)
   // fih_delay_init is applicable for vse devices
   fih_delay_init();
 #endif
+
   // App should be verified
   if (verifyApp) {
 #if defined(_SILICON_LABS_32B_SERIES_2) && defined(FIH_ENABLE_DELAY)
@@ -488,7 +600,12 @@ void SystemInit2(void)
     enterApp = bootload_verifyApplication(startOfAppSpace);
     if (!enterApp) {
       BTL_DEBUG_PRINTLN("App verify fail");
+#if defined(BTL_EM4_GPIO_RETENTION)
+      // Set BURAM reset reason for bad app
+      btl_em4GpioRetentionSetResetReason(BURAM_RESET_REASON_BADAPP);
+#else
       reset_setResetReason(BOOTLOADER_RESET_REASON_BADAPP);
+#endif
     }
   }
 
@@ -524,8 +641,12 @@ void SystemInit2(void)
     bootload_lockApplicationArea(startOfAppSpace, 0);
 #endif
 
-#if defined(BOOTLOADER_APPLOADER) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
-    || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9)
+#if defined(BOOTLOADER_APPLOADER)                   \
+    || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_5) \
+    || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_6) \
+    || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_8) \
+    || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_9) \
+    || defined(_SILICON_LABS_32B_SERIES_2_CONFIG_13)
     configureSMUToDefault();
 #endif
     // Set vector table to application's table
@@ -539,7 +660,13 @@ void SystemInit2(void)
 /**
  * Jump to app
  */
+#if defined(__clang__)
+// Clang does not support naked functions which aren't fully inline asm.
+// Todo: rewrite function in assembly.
+__attribute__ ((noreturn)) static void bootToApp(uint32_t startOfAppSpace)
+#else
 __attribute__ ((noreturn, naked)) static void bootToApp(uint32_t startOfAppSpace)
+#endif
 {
   jumpToApplicationRoutine(startOfAppSpace);
   while (1) {

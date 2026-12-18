@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_battery_meas.h
- * @brief
+ * @brief Public API for the sl_battery_meas module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License

@@ -1,3 +1,6 @@
+## @file ui/tkinter/ui_style.py
+# @brief Tkinter style and widget configuration.
+# @ingroup receiver_on_host
 import tkinter as tk
 from tkinter import ttk
 

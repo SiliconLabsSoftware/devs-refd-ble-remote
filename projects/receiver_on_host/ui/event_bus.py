@@ -1,3 +1,6 @@
+## @file ui/event_bus.py
+# @brief Thread-safe event bus for UI and domain modules.
+# @ingroup receiver_on_host
 import asyncio
 import threading
 import atexit

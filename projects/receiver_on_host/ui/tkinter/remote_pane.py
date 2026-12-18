@@ -1,3 +1,6 @@
+## @file ui/tkinter/remote_pane.py
+# @brief Tkinter remote control pane.
+# @ingroup receiver_on_host
 import tkinter as tk
 from tkinter import ttk
 import queue
@@ -56,7 +59,7 @@ class RemotePane(ttk.Frame):
           power_x + 20, power_y + 15,
           fill='#00cc00', outline='#008800', width=2
         )
-        self.canvas.create_text(power_x, power_y, text="⏻", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(power_x, power_y, text="\u23fb", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(power_btn, ButtonId.POWER.value, '#00cc00')
 
         button_size = 35
@@ -172,7 +175,7 @@ class RemotePane(ttk.Frame):
             stream_center_x + 20, func_y + 15,
             fill='#606060', outline='#404040', width=1
         )
-        self.canvas.create_text(stream_center_x, func_y, text="🎤", fill='white', font=('Arial', 12, 'bold'))
+        self.canvas.create_text(stream_center_x, func_y, text="\U0001f3a4", fill='white', font=('Arial', 12, 'bold'))
         self._register_button(mic_btn, ButtonId.MIC.value, '#606060')
 
         # Align Settings button with HOME button
@@ -181,7 +184,7 @@ class RemotePane(ttk.Frame):
             stream_center_x + 90, func_y + 15,
             fill='#606060', outline='#404040', width=1
         )
-        self.canvas.create_text(stream_center_x + 65, func_y, text="⚙", fill='white', font=('Arial', 12, 'bold'))
+        self.canvas.create_text(stream_center_x + 65, func_y, text="\u2699", fill='white', font=('Arial', 12, 'bold'))
         self._register_button(settings_btn, ButtonId.SETTINGS.value, '#606060')
 
         # Navigation cluster (directional pad + OK) - centered
@@ -194,7 +197,7 @@ class RemotePane(ttk.Frame):
           nav_center_x + 15, nav_center_y - 20,
           fill='#808080', outline='#606060', width=1
         )
-        self.canvas.create_text(nav_center_x, nav_center_y - 30, text="▲", fill='white', font=('Arial', 12, 'bold'))
+        self.canvas.create_text(nav_center_x, nav_center_y - 30, text="\u25b2", fill='white', font=('Arial', 12, 'bold'))
         self._register_button(up_btn, ButtonId.UP.value, '#808080')
 
         # Left arrow
@@ -204,7 +207,7 @@ class RemotePane(ttk.Frame):
           nav_center_x - 20, nav_center_y + 15,
           fill='#808080', outline='#606060', width=1
         )
-        self.canvas.create_text(nav_center_x - 30, nav_center_y, text="◄", fill='white', font=('Arial', 12, 'bold'))
+        self.canvas.create_text(nav_center_x - 30, nav_center_y, text="\u25c4", fill='white', font=('Arial', 12, 'bold'))
         self._register_button(left_btn, ButtonId.LEFT.value, '#808080')
 
         # OK button (center circle)
@@ -223,7 +226,7 @@ class RemotePane(ttk.Frame):
           nav_center_x + 20, nav_center_y + 15,
           fill='#808080', outline='#606060', width=1
         )
-        self.canvas.create_text(nav_center_x + 30, nav_center_y, text="►", fill='white', font=('Arial', 12, 'bold'))
+        self.canvas.create_text(nav_center_x + 30, nav_center_y, text="\u25ba", fill='white', font=('Arial', 12, 'bold'))
         self._register_button(right_btn, ButtonId.RIGHT.value, '#808080')
 
         # Down arrow
@@ -233,7 +236,7 @@ class RemotePane(ttk.Frame):
           nav_center_x + 15, nav_center_y + 20,
           fill='#808080', outline='#606060', width=1
         )
-        self.canvas.create_text(nav_center_x, nav_center_y + 30, text="▼", fill='white', font=('Arial', 12, 'bold'))
+        self.canvas.create_text(nav_center_x, nav_center_y + 30, text="\u25bc", fill='white', font=('Arial', 12, 'bold'))
         self._register_button(down_btn, ButtonId.DOWN.value, '#808080')
 
         # Control buttons (BACK, TV, HOME) - centered
@@ -282,7 +285,7 @@ class RemotePane(ttk.Frame):
             stream_center_x - 40, vol_ch_y + 25,
             fill='#707070', outline='#505050', width=1
         )
-        self.canvas.create_text(stream_center_x - 65, vol_ch_y + 17, text="−", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(stream_center_x - 65, vol_ch_y + 17, text="\u2212", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(vol_down_btn, ButtonId.VOL_DOWN.value, '#707070')
 
         # JUMP button (center)
@@ -319,7 +322,7 @@ class RemotePane(ttk.Frame):
             stream_center_x + 90, vol_ch_y + 25,
             fill='#707070', outline='#505050', width=1
         )
-        self.canvas.create_text(stream_center_x + 65, vol_ch_y + 17, text="−", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(stream_center_x + 65, vol_ch_y + 17, text="\u2212", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(ch_down_btn, ButtonId.CH_DOWN.value, '#707070')
 
         # Audio, CC, Help buttons
@@ -357,7 +360,7 @@ class RemotePane(ttk.Frame):
           stream_center_x - 40, media_y + 12,
           fill='#606060', outline='#404040', width=1
         )
-        self.canvas.create_text(stream_center_x - 65, media_y, text="⏪", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(stream_center_x - 65, media_y, text="\u23ea", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(rr_btn, ButtonId.RW.value, '#606060')
 
         play_btn = self.canvas.create_rectangle(
@@ -365,7 +368,7 @@ class RemotePane(ttk.Frame):
           stream_center_x + 20, media_y + 12,
           fill='#606060', outline='#404040', width=1
         )
-        self.canvas.create_text(stream_center_x, media_y, text="▶", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(stream_center_x, media_y, text="\u25b6", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(play_btn, ButtonId.PLAY.value, '#606060')
 
         ff_btn = self.canvas.create_rectangle(
@@ -373,7 +376,7 @@ class RemotePane(ttk.Frame):
           stream_center_x + 90, media_y + 12,
           fill='#606060', outline='#404040', width=1
         )
-        self.canvas.create_text(stream_center_x + 65, media_y, text="⏩", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(stream_center_x + 65, media_y, text="\u23e9", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(ff_btn, ButtonId.FF.value, '#606060')
 
         # Final media controls row - Rec, Pause, Display
@@ -384,7 +387,7 @@ class RemotePane(ttk.Frame):
           stream_center_x - 40, final_y + 12,
           fill='#aa0000', outline='#880000', width=1
         )
-        self.canvas.create_text(stream_center_x - 65, final_y, text="●", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(stream_center_x - 65, final_y, text="\u25cf", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(rec_btn, ButtonId.REC.value, '#aa0000')
 
         pause_btn = self.canvas.create_rectangle(
@@ -392,7 +395,7 @@ class RemotePane(ttk.Frame):
           stream_center_x + 20, final_y + 12,
           fill='#606060', outline='#404040', width=1
         )
-        self.canvas.create_text(stream_center_x, final_y, text="⏸", fill='white', font=('Arial', 14, 'bold'))
+        self.canvas.create_text(stream_center_x, final_y, text="\u23f8", fill='white', font=('Arial', 14, 'bold'))
         self._register_button(pause_btn, ButtonId.PAUSE.value, '#606060')
 
         display_btn = self.canvas.create_rectangle(

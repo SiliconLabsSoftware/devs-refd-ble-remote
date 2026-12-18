@@ -113,7 +113,10 @@ static key_matrix_state_t key_matrix_state;
 static struct {
   uint8_t key_id;
   uint32_t cycle_count;
-} key_matrix_test_data;
+} key_matrix_test_data = {
+  .key_id = 0xFF,
+  .cycle_count = 0,
+};
 #endif
 
 static const key_matrix_gpio_arr_t key_matrix_rows[] = SYS_CNF_KEY_MATRIX_ROWS;

@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file
  * @brief Voice transmission header
+ * @ingroup ble_remote_transmitter
  *******************************************************************************
  * # License
  * <b>Copyright 2020 Silicon Laboratories Inc. www.silabs.com</b>
@@ -33,15 +34,27 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/***************************************************************************//**
+ * @brief Supported voice transmission sample rates.
+ ******************************************************************************/
 typedef enum {
-  sr_8k = 8,
-  sr_16k = 16,
+  sr_8k = 8,    ///< 8 kHz sample rate.
+  sr_16k = 16,  ///< 16 kHz sample rate.
 } sample_rate_t;
 
 /***************************************************************************//**
- * Initialize internal variables.
+ * @brief Initialize the voice module and microphone resources.
+ *
+ * @return 0 on success, negative errno on failure.
  ******************************************************************************/
 int voice_init(void);
+
+/***************************************************************************//**
+ * @brief Deinitialize the voice module and release microphone resources.
+ *
+ * @return 0 on success.
+ ******************************************************************************/
+int voice_deinit(void);
 
 /***************************************************************************//**
  * Voice cyclic main function.
@@ -49,14 +62,74 @@ int voice_init(void);
 void voice_cyclic(void);
 
 /***************************************************************************//**
- * Start voice transmission.
+ * @brief Start voice transmission from the microphone over BLE.
+ *
+ * @return 0 on success, negative errno on failure.
  ******************************************************************************/
-int voice_start(void);
+int voice_stream_start(void);
 
 /***************************************************************************//**
- * Stop voice transmission.
+ * @brief Stop voice transmission and release the microphone.
+ *
+ * @return 0 on success, negative errno if streaming was not active.
  ******************************************************************************/
-int voice_stop(void);
+int voice_stream_stop(void);
+
+/***************************************************************************//**
+ * Check if local voice-control is compiled into the firmware.
+ * @return true if local voice-control support is available, false otherwise.
+ ******************************************************************************/
+bool voice_ai_is_supported(void);
+
+/***************************************************************************//**
+ * Check if local voice-control is enabled at runtime.
+ * @return true if local voice-control is enabled, false otherwise.
+ ******************************************************************************/
+bool voice_ai_is_enabled(void);
+
+/***************************************************************************//**
+ * Check whether local voice-control sampling is active.
+ * @return true if local voice-control is running, false otherwise.
+ ******************************************************************************/
+bool voice_ai_is_running(void);
+
+/***************************************************************************//**
+ * Enable or disable local voice-control at runtime.
+ *
+ * @param[in] enable true to enable, false to disable.
+ * @return 0 on success, negative errno on failure.
+ ******************************************************************************/
+int voice_ai_set_enabled(bool enable);
+
+/***************************************************************************//**
+ * Called when local voice-control detects a keyword.
+ *
+ * @param[in] category Category/class index.
+ * @param[in] score    Confidence score.
+ * @param[in] label    Category label string.
+ ******************************************************************************/
+typedef void (*voice_ai_detection_callback_t)(int category, uint8_t score, const char *label);
+
+/***************************************************************************//**
+ * Set the callback invoked when local voice-control detects a keyword.
+ *
+ * @param[in] callback User callback invoked on keyword detection.
+ ******************************************************************************/
+void voice_ai_set_detection_callback(voice_ai_detection_callback_t callback);
+
+/***************************************************************************//**
+ * @brief Start local voice-control listening.
+ *
+ * @return 0 on success, negative errno on failure.
+ ******************************************************************************/
+int voice_ai_start(void);
+
+/***************************************************************************//**
+ * @brief Stop local voice-control listening.
+ *
+ * @return 0 on success, negative errno on failure.
+ ******************************************************************************/
+int voice_ai_stop(void);
 
 /***************************************************************************//**
  * Check if voice transmission is active.
@@ -94,15 +167,13 @@ void voice_set_encoding_enable(bool status);
 
 /***************************************************************************//**
  * @brief Sets the usage status of the left microphone.
- * @param status A boolean value indicating whether to use the left microphone.
- *               - true: Use the left microphone.
- *               - false: Use the right microphone.
+ * @param[in] status True to use the left microphone, false to use the right.
  ******************************************************************************/
 void voice_set_mic_use_left(bool status);
 
 /***************************************************************************//**
  * @brief Configures the microphone delay.
- * @param delay The delay value to set for the microphone.
+ * @param[in] delay Delay value written to the microphone configuration.
  ******************************************************************************/
 void voice_set_mic_delay(uint8_t delay);
 

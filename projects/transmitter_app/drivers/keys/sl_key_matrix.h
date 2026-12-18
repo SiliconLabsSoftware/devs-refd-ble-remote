@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_key_matrix.h
  * @brief Key Matrix Driver for 6x8 matrix with extra button
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License

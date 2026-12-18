@@ -1,3 +1,6 @@
+## @file validation.py
+# @brief Input validation helpers for host receiver operations.
+# @ingroup receiver_on_host
 """Input validation utilities for application methods. """
 
 import re

@@ -1,3 +1,6 @@
+## @file main.py
+# @brief Host receiver application entry point.
+# @ingroup receiver_on_host
 import sys
 from log import initialize_logging, get_logger
 from config import Config

@@ -99,7 +99,8 @@ void key_handler_init(void)
 #endif
 
   sl_ir_led_init();
-  sl_key_matrix_init();
+  int km_sc = sl_key_matrix_init();
+  SL_ASSERT(0 == km_sc, "sl_key_matrix_init failed: %d - tearing down IR" SL_LOG_EOL, km_sc);
 }
 
 void sl_key_matrix_on_event(uint64_t keys_pressed)

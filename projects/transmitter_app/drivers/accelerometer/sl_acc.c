@@ -33,6 +33,8 @@
   #define ACC_SENSOR_TYPE lis2dw12
 #elif HW_CNF_ACC_SENSOR_TYPE == HW_CNF_ACC_SENSOR_TYPE_ADXL367
   #define ACC_SENSOR_TYPE adxl367
+#elif HW_CNF_ACC_SENSOR_TYPE == HW_CNF_ACC_SENSOR_TYPE_PASSIVE
+  #define ACC_SENSOR_TYPE passive
 #else
   #error "Unsupported accelerometer sensor type defined in sl_system_config.h"
 #endif

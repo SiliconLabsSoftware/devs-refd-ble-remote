@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file led_test.h
- * @brief
+ * @brief Public API for the led_test module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License
@@ -22,6 +23,7 @@ extern "C" {
 #endif
 #include "sl_led.h"
 #include "sl_sleep.h"
+#include "sl_pwr_ctrl.h"
 #include "../sl_system_config.h"
 
 // Macros ----------------------------------------------------------------------
@@ -37,15 +39,22 @@ static struct {
 #endif
 
 // Private functions -----------------------------------------------------------
-static inline void led_test_enable(bool test_enable, bool led_state)
+static inline void led_test_enable(bool test_enable, bool led_state, sl_pwr_ctrl_domain_t domain)
 {
 #if SYS_CNF_TEST_EN_LED
+  bool was_on = led_test_data.enabled && led_test_data.led_state;
+  bool on = test_enable && led_state;
+
+  if (was_on != on) {
+    sl_pwr_ctrl_enable(on, domain);
+  }
   led_test_data.change = true;
   led_test_data.enabled = test_enable;
   led_test_data.led_state = led_state;
 #else
   (void)test_enable;
   (void)led_state;
+  (void)domain;
 #endif
 }
 

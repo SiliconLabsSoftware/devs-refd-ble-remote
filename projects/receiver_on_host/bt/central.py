@@ -1,3 +1,6 @@
+## @file bt/central.py
+# @brief Abstract BLE central interface.
+# @ingroup receiver_on_host
 
 from abc import ABC, abstractmethod
 from typing import Optional, List, Callable

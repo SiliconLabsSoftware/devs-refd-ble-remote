@@ -1,3 +1,6 @@
+## @file ui/tkinter/feedback_pane.py
+# @brief Tkinter feedback and status pane.
+# @ingroup receiver_on_host
 import tkinter as tk
 from tkinter import ttk
 import queue

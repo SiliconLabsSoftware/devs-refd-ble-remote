@@ -1,3 +1,6 @@
+## @file ui/tkinter/ir_pane.py
+# @brief Tkinter IR controls pane.
+# @ingroup receiver_on_host
 import tkinter as tk
 from tkinter import ttk
 from ui.ui import EventHandlers

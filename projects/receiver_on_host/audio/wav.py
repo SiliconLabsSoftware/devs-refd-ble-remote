@@ -1,3 +1,6 @@
+## @file audio/wav.py
+# @brief WAV file writing helpers.
+# @ingroup receiver_on_host
 import threading
 import wave
 import atexit

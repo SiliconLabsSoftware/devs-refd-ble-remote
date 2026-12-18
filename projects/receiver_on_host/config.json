@@ -2,6 +2,14 @@
     "logging_level": "INFO",
     "scan_timeout": 6.0,
     "remote_adv_name": "BLE Remote Transmitter",
+    "irtool_path": "irtools",
     "ai_api_key": "",
-    "ai_model_name": "gemini-2.5-flash"
+    "ai_model_name": "gemini-2.5-flash",
+    "pointer_sensitivity": 12,
+    "pointer_invert_x": false,
+    "pointer_invert_y": false,
+    "pointer_gyro_deadband_dps": 0.6,
+    "pointer_stationary_gyro_dps": 1.2,
+    "pointer_stationary_accel_tolerance_g": 0.12,
+    "pointer_bias_alpha": 0.01
 }

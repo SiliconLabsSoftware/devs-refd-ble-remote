@@ -5,6 +5,6 @@ target_include_directories(receiver_drivers_leds_lib PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(receiver_drivers_leds_lib PRIVATE
-  slc_receiver
+  slc
   common_drivers_lib
 )

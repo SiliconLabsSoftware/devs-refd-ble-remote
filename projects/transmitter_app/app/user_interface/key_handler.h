@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file key_handler.h
- * @brief
+ * @brief Public API for the key_handler module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License

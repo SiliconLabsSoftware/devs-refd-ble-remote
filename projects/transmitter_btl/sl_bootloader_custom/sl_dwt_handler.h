@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_dwt_handler.h
  * @brief DWT timer handler header file
+ * @ingroup ble_remote_bootloader
  *******************************************************************************
  * # License
  * <b>Copyright 2021 Silicon Laboratories Inc. www.silabs.com</b>

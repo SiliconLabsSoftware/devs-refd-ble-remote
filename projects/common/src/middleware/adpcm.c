@@ -30,22 +30,10 @@
 #include <string.h>
 #include "adpcm.h"
 
-/***************************************************************************//**
- * @defgroup ADPCM ADPCM - Encoder
- * @{
- * @brief ADPCM IMA encoder
- ******************************************************************************/
-
 #define ADPCM_OFFS_SEQ_COUNTER          0
 #define ADPCM_OFFS_STEP                 1
 #define ADPCM_OFFS_PREDICTED_SAMPLE_MSB 2
 #define ADPCM_OFFS_PREDICTED_SAMPLE_LSB 3
-
-/***************************************************************************//**
- * @defgroup ADPCM_Locals ADPCM encoder Local Variables
- * @{
- * @brief ADPCM encoder local variables
- ******************************************************************************/
 
 static const int8_t adpcmIndexAdjust[16] = {
   -1, -1, -1, -1, 2, 4, 6, 8, /* +0 - +3 => decrease, +4 - +7 => increase step */
@@ -62,31 +50,9 @@ static const int16_t adpcmStepTable[89] = {
   29794, 32767
 };
 
-/** @} {end defgroup ADPCM_Locals} */
-/** @endcond DO_NOT_INCLUDE_WITH_DOXYGEN */
-
-/***************************************************************************//**
- * @defgroup ADPCM_Functions ADPCM code Functions
- * @{
- * @brief ADPCM encoder functions
- ******************************************************************************/
-
-/** @cond DO_NOT_INCLUDE_WITH_DOXYGEN */
 static inline uint8_t imaEncodeSample(int16_t sample, adpcm_state_t *adpcmState);
 static inline int16_t imaDecodeSample(uint8_t code, adpcm_state_t *adpcmState);
 
-/** @endcond DO_NOT_INCLUDE_WITH_DOXYGEN */
-
-/***************************************************************************//**
- * @brief
- *    Initialize ADPCM state.
- *
- * @param[in] ctx
- *    Pointer to the ADPCM context.
- *
- * @return
- *    None.
- ******************************************************************************/
 void ADPCM_init(adpcm_context_t *ctx)
 {
   for (uint8_t ch = 0; ch < ctx->ch_count; ch++) {
@@ -97,25 +63,6 @@ void ADPCM_init(adpcm_context_t *ctx)
   }
 }
 
-/***************************************************************************//**
- * @brief
- *    Encode buffer.
- *
- * @param[in] ctx
- *    Pointer to the ADPCM context.
- *
- * @param[in] in
- *    Audio samples to be encoded.
- *
- * @param[in] out
- *    Encoded audio samples.
- *
- * @param[in] n_frames
- *     Number of samples to process per channel.
- *
- * @return
- *    None.
- ******************************************************************************/
 void ADPCM_encode(adpcm_context_t *ctx, int16_t *in, uint8_t* out, uint32_t n_frames)
 {
   for (uint8_t ch = 0; ch < ctx->ch_count; ch++) {
@@ -143,18 +90,6 @@ void ADPCM_encode(adpcm_context_t *ctx, int16_t *in, uint8_t* out, uint32_t n_fr
   }
 }
 
-/**
- * @brief Decode ADPCM-encoded audio buffer to PCM samples.
- *
- * This function decodes an input buffer of ADPCM-encoded audio data into
- * 16-bit PCM samples for the specified number of frames and channels.
- * The ADPCM context maintains the state for each channel.
- *
- * @param[in,out] ctx      Pointer to the ADPCM context (holds state for each channel).
- * @param[in]     in       Pointer to input buffer containing ADPCM-encoded data.
- * @param[out]    out      Pointer to output buffer for decoded 16-bit PCM samples.
- * @param[in]     n_frames Number of PCM samples to decode per channel.
- */
 void ADPCM_decode(adpcm_context_t *ctx, uint8_t *in, int16_t *out, uint32_t n_frames)
 {
   for (uint8_t ch = 0; ch < ctx->ch_count; ch++) {
@@ -177,15 +112,6 @@ void ADPCM_decode(adpcm_context_t *ctx, uint8_t *in, int16_t *out, uint32_t n_fr
   }
 }
 
-/**
- * @brief Save the current ADPCM state to a buffer.
- *
- * This function stores the current ADPCM step and predicted sample for each channel
- * into the provided output buffer. This is useful for resuming decoding later.
- *
- * @param[in]  ctx Pointer to the ADPCM context.
- * @param[out] out Pointer to the buffer where the state will be saved.
- */
 void ADPCM_save_state(adpcm_context_t *ctx, uint8_t *out)
 {
   for (uint8_t ch = 0; ch < ctx->ch_count; ch++) {
@@ -197,15 +123,6 @@ void ADPCM_save_state(adpcm_context_t *ctx, uint8_t *out)
   }
 }
 
-/**
- * @brief Load the ADPCM state from a buffer.
- *
- * This function restores the ADPCM step and predicted sample for each channel
- * from the provided input buffer. This is useful for resuming decoding from a saved state.
- *
- * @param[in,out] ctx Pointer to the ADPCM context.
- * @param[in]     in  Pointer to the buffer containing the saved state.
- */
 void ADPCM_load_state(adpcm_context_t *ctx, const uint8_t *in)
 {
   for (uint8_t ch = 0; ch < ctx->ch_count; ch++) {
@@ -215,21 +132,6 @@ void ADPCM_load_state(adpcm_context_t *ctx, const uint8_t *in)
   }
 }
 
-/** @cond DO_NOT_INCLUDE_WITH_DOXYGEN */
-
-/***************************************************************************//**
- * @brief
- *    Encode sample IMA.
- *
- * @param[in] sample
- *    Sample to be encoded.
- *
- * @param[in] adpcmState
- *     ADPCM state.
- *
- * @return
- *    Compressed
- ******************************************************************************/
 static inline uint8_t imaEncodeSample(int16_t sample, adpcm_state_t *adpcmState)
 {
   uint8_t compressedCode = 0;
@@ -321,5 +223,3 @@ static inline int16_t imaDecodeSample(uint8_t code, adpcm_state_t *adpcmState)
 
   return (int16_t)pred;
 }
-
-/** @endcond DO_NOT_INCLUDE_WITH_DOXYGEN */

@@ -1,3 +1,6 @@
+## @file log.py
+# @brief Logging helpers for the host receiver.
+# @ingroup receiver_on_host
 import logging
 import os
 from datetime import datetime

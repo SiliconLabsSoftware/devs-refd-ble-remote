@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_led.h
- * @brief
+ * @brief Public API for the sl_led module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License
@@ -45,7 +46,7 @@ typedef enum {
 typedef struct {
   uint8_t port; ///< LED's GPIO port
   uint8_t pin;  ///< LED's GPIO pin
-  uint8_t tim_oc_nbr; ///< The number of the output compare channel used for the PWM, needed in case of a @ref SL_LED_TYPE_PWM
+  uint8_t tim_oc_nbr; ///< The output compare channel used for PWM LEDs.
   uint16_t max_level; ///< Maximum brightness level of the LED, used for PWM
   sl_led_polarity_t polarity; ///< Polarity of the LED
   sl_led_type_t type; ///< Control type of the LED
@@ -112,7 +113,6 @@ void sl_led_set_level(const sl_led_t *led_handle, uint16_t level);
  ******************************************************************************/
 uint16_t sl_led_get_level(const sl_led_t *led_handle);
 
-/** @} (end group led) */
 #ifdef __cplusplus
 }
 #endif

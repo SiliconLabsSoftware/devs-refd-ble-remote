@@ -289,5 +289,125 @@ Unit is in micro G (1 G = 9.8 m/s^2)</informativeText>
         <write authenticated="false" bonded="false" encrypted="false"/>
       </properties>
     </characteristic>
+
+    <!--IMU Sampling Start-->
+    <characteristic const="false" id="test_imu_sampling_start" name="IMU Sampling Start" sourceId="" uuid="1bc26062-0aa3-4f85-b4c0-6da2ea4fbc2f">
+      <informativeText>Start (1) /stop (0).
+Force start/stop the IMU sampling which is otherwise controlled by the firmware.
+</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <read authenticated="false" bonded="false" encrypted="false"/>
+        <write authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+  </service>
+
+  <!--Silabs Remote IMU-->
+  <service advertise="false" name="Silabs Remote IMU" requirement="mandatory" sourceId="" type="primary" uuid="41f9eb61-8fc5-4364-952b-511d11000086">
+
+    <!--IMU Sensor Data-->
+    <characteristic const="false" id="imu_sensor_data" name="IMU Sensor Data" sourceId="" uuid="d21cb8e5-70f9-4773-a166-e69fb6e82707">
+      <informativeText>Sensor data elements since the last read/notification (12-240 bytes data). 
+Data is raw 16 bit signed IMU register output in little-endian order.
+Sequence per sample: 
+  - gyro x,y,z
+  - accelerometer x,y,z 
+
+Use the IMU Sensor Config characteristic to decode sample rate and
+full-scale settings.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <read authenticated="false" bonded="false" encrypted="false"/>
+        <notify authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+
+    <!--IMU Sensor Config-->
+    <characteristic const="false" id="imu_sensor_config" name="IMU Sensor Config" sourceId="" uuid="5400c0bc-8a8b-46f8-8eec-9181df2b6616">
+      <informativeText>Current IMU configuration in little-endian packed form:
+  - uint16 sample rate in Hz
+  - uint16 accelerometer full-scale in g
+  - uint16 gyro full-scale in dps
+</informativeText>
+      <value length="6" type="user" variable_length="false">000000000000</value>
+      <properties>
+        <read authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+  </service>
+
+  <!--Silabs Remote Control-->
+  <service advertise="false" name="Silabs Remote Control" requirement="mandatory" sourceId="" type="primary" uuid="82e2d5df-dd5f-4fca-80e7-4295a3c1e2f8">
+
+    <!--Buzzer-->
+    <characteristic const="false" id="control_buzzer" name="Buzzer" sourceId="" uuid="97bffcad-8981-4445-9bb4-07cc5c9b3a01">
+      <informativeText>Number of times that the buzzer tone shall be played/repeadet. 
+0=stop, UINT16_MAX=infinite, LSB.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <read authenticated="false" bonded="false" encrypted="false"/>
+        <write authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+
+    <!--IMU Sampling Enable-->
+    <characteristic const="false" id="control_imu_sampling_enable" name="IMU Sampling Enable" sourceId="" uuid="b2b86898-831a-42f0-ae18-6b37d968de8a">
+      <informativeText>Enabling/disabling the IMU sensor data collection.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <read authenticated="false" bonded="false" encrypted="false"/>
+        <write authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+
+    <!--Audio wake enable-->
+    <characteristic const="false" id="control_audio_wake_enable" name="Audio wake enable" sourceId="" uuid="2356c90c-9bd2-4cea-a0d2-ca509813e49d">
+      <informativeText>Enabling/disabling audio wake-up functionality.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <read authenticated="false" bonded="false" encrypted="false"/>
+        <write authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+
+    <!--Voice control enable-->
+    <characteristic const="false" id="control_voice_ai_enable" name="Voice control enable" sourceId="" uuid="3746ff5f-f348-40a6-a032-00745714a0a6">
+      <informativeText>Enabling/disabling AI/ML based voice control. These run time options are only valid if the component is allowed compile time.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <read authenticated="false" bonded="false" encrypted="false"/>
+        <write authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+
+    <!--Voice AI start/stop-->
+    <characteristic const="false" id="control_voice_ai_start_stop" name="Voice AI start/stop" sourceId="" uuid="54cfb6b5-973b-4cf4-ade9-06a26c10ec99">
+      <informativeText>Start (1) or stop (0) local AI/ML based voice control.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <write authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+
+    <!--Audio wake start/stop-->
+    <characteristic const="false" id="control_audio_wake_start_stop" name="Audio wake start/stop" sourceId="" uuid="ef8cff2a-e10d-44cf-9884-fe6a03729d96">
+      <informativeText>Start (1) or stop (0) the audio wake path.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <write authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
+
+    <!--Voice control detection-->
+    <characteristic const="false" id="control_voice_ai_detection" name="Voice control detection" sourceId="" uuid="eca5128f-0d40-4be3-92fd-599c2b21f455">
+      <informativeText>Last AI/ML voice detection.
+First byte is the category: 0 = on, 1 = off, 255 = no detection.
+Second byte is the classifier score in the range 0-255.</informativeText>
+      <value length="0" type="user" variable_length="false">00</value>
+      <properties>
+        <notify authenticated="false" bonded="false" encrypted="false"/>
+      </properties>
+    </characteristic>
   </service>
 </gatt>

@@ -34,7 +34,9 @@
 #include "em_wdog.h"
 #include "btl_interface.h"
 #include "app_properties_config.h"
-#include "sl_device_init_dcdc_config.h"
+#if defined(EMU_SERIES2_DCDC_BUCK_PRESENT)
+  #include "sl_device_init_dcdc_config.h"
+#endif
 
 #include "app.h"
 #include "cli.h"
@@ -42,14 +44,24 @@
 #include "../sl_system_config.h"
 #include "../../common/src/drivers/sl_log.h"
 #include "../../common/src/sl_build_time.h"
+#include "../common/src/drivers/assert.h"
 
 #if DEBUG
   #define APP_TYPE "DEBUG"
 #else
   #define APP_TYPE "RELEASE"
 #endif
+#define app_init_dcdc_cmp_threshold_from_mv(mv) ((EMU_VreginCmpThreshold_TypeDef)(((mv) - 2000) / 100))
+SL_STATIC_ASSERT(app_init_dcdc_cmp_threshold_from_mv(2000) == emuVreginCmpThreshold_2v0, "Incorrect 2.0 V encoding");
+SL_STATIC_ASSERT(app_init_dcdc_cmp_threshold_from_mv(2100) == emuVreginCmpThreshold_2v1, "Incorrect 2.1 V encoding");
+SL_STATIC_ASSERT(app_init_dcdc_cmp_threshold_from_mv(2200) == emuVreginCmpThreshold_2v2, "Incorrect 2.2 V encoding");
+SL_STATIC_ASSERT(app_init_dcdc_cmp_threshold_from_mv(2300) == emuVreginCmpThreshold_2v3, "Incorrect 2.3 V encoding");
+SL_STATIC_ASSERT(SYS_CNF_DCDC_CMP_THRESHOLD_MV <= 2300, "CMP threshold must be less than or equal to 2.3V");
+SL_STATIC_ASSERT(SYS_CNF_DCDC_CMP_THRESHOLD_MV >= 2000, "CMP threshold must be greater than or equal to 2.0V");
+SL_STATIC_ASSERT((SYS_CNF_DCDC_CMP_THRESHOLD_MV % 100) == 0, "CMP threshold must be a multiple of 100mV");
 
 static void app_init_watchdog(void);
+static void app_init_dcdc(void);
 static void app_init_log_reset_information(uint32_t reset_reason);
 
 void app_init(void)
@@ -57,13 +69,8 @@ void app_init(void)
   uint32_t reset_reason = RMU_ResetCauseGet();
   RMU_ResetCauseClear();
   app_init_watchdog();
+  app_init_dcdc();
   app_init_log_reset_information(reset_reason);
-
-#if SL_DEVICE_INIT_DCDC_ENABLE && SL_DEVICE_INIT_DCDC_BYPASS != SYS_CNF_DCDC_BYPASS_ENABLE
-  EMU_DCDCInit_TypeDef dcdcInit = EMU_DCDCINIT_DEFAULT;
-  dcdcInit.mode = SYS_CNF_DCDC_BYPASS_ENABLE ? emuDcdcMode_Bypass : emuDcdcMode_Regulation;
-  EMU_DCDCInit(&dcdcInit);
-#endif
 
 #if DEBUG
   sl_cli_init();
@@ -82,6 +89,19 @@ static void app_init_watchdog(void)
   const WDOG_Init_TypeDef wdog_init = WDOG_INIT_DEFAULT;
   CMU_ClockEnable(cmuClock_WDOG0, true);
   WDOGn_Init(DEFAULT_WDOG, &wdog_init);
+}
+
+static void app_init_dcdc(void)
+{
+#if SL_DEVICE_INIT_DCDC_ENABLE && ((SYS_CNF_DCDC_CMP_THRESHOLD_MV != 2300) || (SYS_CNF_DCDC_BYPASS_ENABLE != SL_DEVICE_INIT_DCDC_BYPASS))
+  EMU_DCDCInit_TypeDef dcdc_init = EMU_DCDCINIT_DEFAULT;
+  dcdc_init.mode = SYS_CNF_DCDC_BYPASS_ENABLE ? emuDcdcMode_Bypass : emuDcdcMode_Regulation;
+  dcdc_init.cmpThreshold = app_init_dcdc_cmp_threshold_from_mv(SYS_CNF_DCDC_CMP_THRESHOLD_MV);
+#if defined(SL_DEVICE_INIT_DCDC_REGULATION_TYPE)
+  dcdc_init.regulationType = (EMU_DcdcRegulationType_TypeDef)SL_DEVICE_INIT_DCDC_REGULATION_TYPE;
+#endif
+  EMU_DCDCInit(&dcdc_init);
+#endif
 }
 
 static void app_init_log_reset_information(uint32_t reset_reason)

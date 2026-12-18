@@ -1,3 +1,6 @@
+## @file ai/client.py
+# @brief AI client abstraction and proxy.
+# @ingroup receiver_on_host
 from abc import ABC, abstractmethod
 from typing import Callable
 import threading

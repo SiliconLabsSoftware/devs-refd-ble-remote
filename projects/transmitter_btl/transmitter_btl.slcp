@@ -6,27 +6,46 @@ description: |
 category: Example|Bootloader
 filter:
 - name: Device Type
-  value: [SoC]
+  value:
+  - SoC
 - name: MCU
-  value: [Bootloader]
+  value:
+  - Bootloader
 - name: Project Difficulty
-  value: [Advanced]
+  value:
+  - Advanced
 package: bootloader
 quality: production
 readme:
-- {path: readme.md}
-- {path: readme.md}
-sdk: {id: simplicity_sdk, version: 2024.12.2}
-toolchain_settings: []
+- path: readme.md
+- path: readme.md
+sdk:
+  vendor: silabs
+  id: simplicity_sdk
+  version: 2026.6.1
+toolchain_settings: [
+  ]
 component:
-- {id: EFR32BG22C224F512IM40}
-- {id: bootloader_apploader}
-- {id: bootloader_core}
-- {id: bootloader_debug}
-- {id: bootloader_image_parser}
+- package: simplicity_sdk
+  vendor: silabs
+  id: bootloader_apploader
+- package: simplicity_sdk
+  vendor: silabs
+  id: bootloader_core
+- package: simplicity_sdk
+  vendor: silabs
+  id: bootloader_debug
+- package: simplicity_sdk
+  vendor: silabs
+  id: bootloader_image_parser
+configuration:
+- name: BOOTLOADER_VERSION_MAIN_CUSTOMER
+  value: '5'
 ui_hints:
   highlight:
-  - {path: readme.md, focus: true}
+  - path: readme.md
+    focus: true
 post_build:
-- {path: transmitter_btl.slpb, profile: bootloader_series_2}
+- path: transmitter_btl.slpb
+  profile: bootloader_series_2
 

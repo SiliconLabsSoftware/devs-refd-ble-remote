@@ -1,3 +1,6 @@
+## @file ir/ir_app.py
+# @brief IR receiver application integration.
+# @ingroup receiver_on_host
 import threading
 from typing import Optional, Callable, Union
 from dataclasses import dataclass, field
@@ -141,7 +144,8 @@ class IrApp:
                event_bus: Optional[EventBus] = None,
                button_highlight_callback: Optional[Callable[[int], None]] = None) -> 'IrApp':
 
-        ir_receiver = IrReceiverFlircIrTool()
+        irtool_path = config.get("irtool_path", "irtools")
+        ir_receiver = IrReceiverFlircIrTool(irtool_path)
         status = IrStatus()
         if event_bus:
             status.set_event_bus(event_bus)

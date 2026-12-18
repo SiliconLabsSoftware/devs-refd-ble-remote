@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file
  * @brief Non-Volatile Memory (NVM) driver header.
+ * @ingroup ble_remote_transmitter
  *******************************************************************************
  * # License
  * <b>Copyright 2024 Silicon Laboratories Inc. www.silabs.com</b>

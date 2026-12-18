@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_ir_led.h
- * @brief
+ * @brief Public API for the sl_ir_led module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License
@@ -42,9 +43,10 @@ void sl_ir_led_init(void);
  * Needs to be called when the key is pressed.
  * A repeat code will be sent automatically until @ref sl_ir_led_stop is called.
  *
- * @param[in] raw_data     The 32-bit raw data to be sent.
+ * @param[in] address       The 8-bit address to be sent.
+ * @param[in] command       The 8-bit command to be sent.
  * @param[in] repeat_limit  The maximum number of times to send the repeat code.
- *                          Use @ref SL_IR_LED_REPEAT_LIMIT_INFINITE for infinite repeat.
+ *                          Use @p SL_IR_LED_REPEAT_LIMIT_INFINITE for infinite repeat.
  *
  * @return 0 on success, negative value on error.
  ******************************************************************************/
@@ -60,7 +62,7 @@ int sl_ir_led_send(uint8_t address, uint8_t command, uint32_t repeat_limit);
  * @param[in] address      The 16-bit address to be sent.
  * @param[in] command      The 16-bit command to be sent.
  * @param[in] repeat_limit  The maximum number of times to send the repeat code.
- *                          Use @ref SL_IR_LED_REPEAT_LIMIT_INFINITE for infinite repeat.
+ *                          Use @p SL_IR_LED_REPEAT_LIMIT_INFINITE for infinite repeat.
  *
  * @return 0 on success, negative value on error.
  ******************************************************************************/
@@ -74,7 +76,7 @@ int sl_ir_led_send_extended(uint16_t address, uint8_t command, uint32_t repeat_l
  *
  * @param[in] raw_data     The 32-bit raw data to be sent.
  * @param[in] repeat_limit  The maximum number of times to send the repeat code.
- *                          Use @ref SL_IR_LED_REPEAT_LIMIT_INFINITE for infinite repeat.
+ *                          Use @p SL_IR_LED_REPEAT_LIMIT_INFINITE for infinite repeat.
  *
  * @return 0 on success, negative value on error.
  ******************************************************************************/

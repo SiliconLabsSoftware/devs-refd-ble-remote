@@ -1,3 +1,6 @@
+## @file bt/central_proxy.py
+# @brief BLE central proxy used by the application.
+# @ingroup receiver_on_host
 from bt.central import BtCentral
 from typing import Optional, List, Callable
 from log import get_logger

@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_log.h
  * @brief Logging utility that provides multi-level logging capabilities.
+ * @ingroup ble_remote_common
  *
  * This header file defines a logging system with five severity levels.
  * The logging functionality can be conditionally compiled based

@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_ir_nec_decoder.h
- * @brief
+ * @brief Public API for the sl_ir_nec_decoder module.
+ * @ingroup ble_remote_receiver
  * @version 1.0.0
  *******************************************************************************
  * # License

@@ -1,3 +1,6 @@
+## @file bt/central_bleak.py
+# @brief Bleak-based BLE central implementation.
+# @ingroup receiver_on_host
 import asyncio
 import threading
 import atexit
@@ -20,6 +23,7 @@ class BtCentralBleak(BtCentral):
 
       self._event_loop = asyncio.new_event_loop()
       self._client: Optional[BleakClient] = None
+      self._devices = {}
       self._thread = threading.Thread(target=self._event_loop.run_forever, daemon=True)
       self._thread.start()
       atexit.register(self._shutdown)
@@ -96,6 +100,7 @@ class BtCentralBleak(BtCentral):
 
             results = [BtCentral.ScanResult(device.address, device.name)
                       for device in all_devices.values()]
+            self._devices = all_devices
             self._logger.info("BLE scan completed after %s attempts. Found %s unique devices in %.1fs.",
                             scan_count, len(results), time.time() - start_time)
             return results
@@ -131,7 +136,7 @@ class BtCentralBleak(BtCentral):
             # Create new client and connect
             try:
                 self._client = BleakClient(
-                    address,
+                    self._devices.get(address, address),
                     disconnected_callback=lambda dummy: disconnected_callback()
                     if disconnected_callback else None,
                 )

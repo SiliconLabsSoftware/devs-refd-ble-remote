@@ -1,3 +1,6 @@
+## @file audio/adpcm.py
+# @brief IMA ADPCM audio decoder.
+# @ingroup receiver_on_host
 from dataclasses import dataclass
 from typing import Optional
 import struct

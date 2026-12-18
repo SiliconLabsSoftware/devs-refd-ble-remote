@@ -1,3 +1,6 @@
+## @file ai/ai_app.py
+# @brief AI analysis application integration.
+# @ingroup receiver_on_host
 import os
 import sys
 import threading

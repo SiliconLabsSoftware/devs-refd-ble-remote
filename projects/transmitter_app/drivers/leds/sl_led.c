@@ -22,6 +22,7 @@
 #include "em_timer.h"
 #include "sl_led.h"
 #include "sl_system_config.h"
+#include "sl_clock_manager_oscillator_config.h"
 
 // Macros ----------------------------------------------------------------------
 #ifndef CAT3
@@ -34,6 +35,11 @@
 #define LED_TIMER_INST CAT2(TIMER, SYS_CNF_LED_PWM_TIMER_NUM)
 #if SYS_CNF_LED_PWM_TIMER_NUM != 0 && SYS_CNF_LED_PWM_TIMER_NUM != 1
   #error "LED PWM timer number must be 0 or 1! (To surely support all GPIO routes!)"
+#endif
+#if SL_CLOCK_MANAGER_HFRCO_DPLL_EN
+  #define LED_TIMER_PWM_PRESCALE timerPrescale16
+#else
+  #define LED_TIMER_PWM_PRESCALE timerPrescale8
 #endif
 
 // Private type definitions ----------------------------------------------------
@@ -60,7 +66,8 @@ int sl_led_init(const sl_led_t *led)
       // First time initialization
       if (0 == (LED_TIMER_INST->STATUS & TIMER_STATUS_RUNNING)) {
         // Init the TIMER
-        const TIMER_Init_TypeDef timerInit = TIMER_INIT_DEFAULT;
+        TIMER_Init_TypeDef timerInit = TIMER_INIT_DEFAULT;
+        timerInit.prescale = LED_TIMER_PWM_PRESCALE;
         TIMER_Init(LED_TIMER_INST, &timerInit);
         TIMER_TopSet(LED_TIMER_INST, UINT16_MAX);
       }

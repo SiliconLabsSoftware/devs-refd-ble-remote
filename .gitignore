@@ -9,6 +9,7 @@
 .editorconfig
 **/__pycache__/
 /release/
+/documentation/
 
 #Siliabs project specific
 #General part
@@ -28,13 +29,34 @@
 **/autogen/.slc_state/*.crc
 **/*_report.html
 **/*.zap~
+**/trashed_modified_files/
 #IAR is not supported
 projects/*/*_iar_cmake/
+projects/*/cmake_iar/
 projects/*/autogen/linkerfile.icf
+#LLVM is not supported
+projects/*/cmake_llvm/
 #Ignore all build directories
 projects/*/artifact/
 projects/*/build/
 projects/*/*_cmake/build/
+projects/*/cmake_gcc/build
+# Host unit-test build trees (see tests/AGENTS.md)
+tests/unit/*/build*/
+tests/unit/python/*coverage*
+# Generated content for SLC-based projects (transmitter_app, transmitter_btl, receiver)
+projects/*/simplicity_sdk_2*/
+projects/*/autogen/
+projects/*/.slc_generated_*.stamp
+projects/*/cmake_gcc/*.cmake
+projects/*/aiml_*/
+projects/*/*.pintool
+# slc regenerates most of config/ on every `make generate`;
+# keep user-authored GATT and ML model inputs tracked.
+projects/*/config/*
+!projects/*/config/btconf/
+projects/*/config/btconf/*
+!projects/*/config/btconf/gatt_configuration.btconf
 
 ## Documentation related ignores.
 ## Modify them if it is necessary
@@ -45,12 +67,11 @@ projects/*/*_cmake/build/
 *.xlsx
 *.xls
 *.html
+!resources/mermaid/
+!resources/mermaid/header.html
 #Ignore python virtual envs
 projects/*/.venv/
 **/venv
-#ignore pyinstaller related files
-**/dist/
-*.spec
 #ignore wav file
 *.wav
 #ignore log files
