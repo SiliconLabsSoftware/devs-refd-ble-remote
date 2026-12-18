@@ -46,10 +46,13 @@ static const sl_led_effect_pattern_t led_activity_blink_pattern = {
 static const uint32_t led_activity_timeout_ms =  8 * SL_LED_PATTERN_MIN_TIME_MS * SL_LED_PATTERN_CALCULATE_LENGTH(led_activity_blink_pattern_array) / 10;
 
 // Function definitions --------------------------------------------------------
+static bool led_activity_initialized;
+
 void sl_led_activity_init(void)
 {
   int sc = sl_led_effect_init(&led_activity_effect, &led_activity);
   SL_ASSERT(sc == 0, "LED activity effect initialization failed!");
+  led_activity_initialized = (sc == 0);
 }
 
 void sl_led_activity_cyclic(void)
@@ -59,6 +62,7 @@ void sl_led_activity_cyclic(void)
     led_activity_running = false;
     sl_led_effect_stop(&led_activity_effect);
     sl_led_turn_off(&led_activity);
+    sl_pwr_ctrl_enable(false, SL_PWR_CTRL_DOMAIN_ACTIVITY_LED);
     sl_sleep_deep_enable(true);
   }
   if (!led_activity_running) {
@@ -68,14 +72,21 @@ void sl_led_activity_cyclic(void)
 
 void sl_led_activity_start(void)
 {
-  if (!led_test_is_enabled()) {
+  if (led_activity_initialized && !led_test_is_enabled()) {
+    // Restart the timeout callback
     int sc = sl_led_effect_timer_start(&led_activity_effect, led_activity_timeout_ms, led_activity_timeout_callback);
+    // Cancel a pending stop, from a potential previous callback
     led_activity_stop_requested = false;
-
+    led_activity_stop_now = false;
     if (!led_activity_running) {
-      led_activity_running = true;
+      // Take the resources only after the effect actually starts; otherwise a
+      // failure (release builds strip SL_ASSERT) would leak the boost-rail
       sc |= sl_led_effect_start(&led_activity_effect, &led_activity_blink_pattern, 0, led_activity_effect_done_callback);
-      sl_sleep_deep_enable(false);
+      if (!sc) {
+        led_activity_running = true;
+        sl_pwr_ctrl_enable(true, SL_PWR_CTRL_DOMAIN_ACTIVITY_LED);
+        sl_sleep_deep_enable(false);
+      }
     }
     SL_ASSERT(sc == 0, "LED activity effect start failed!");
   }
@@ -109,7 +120,7 @@ bool sl_led_activity_is_on(void)
 
 void sl_led_activity_test(bool test_enable, bool led_on)
 {
-  led_test_enable(test_enable, led_on);
+  led_test_enable(test_enable, led_on, SL_PWR_CTRL_DOMAIN_ACTIVITY_LED);
 }
 
 bool sl_led_activity_test_is_enabled(void)

@@ -1,11 +1,11 @@
 /***************************************************************************//**
  * @file sl_ir_led.c
  * @brief The NEC IR transmission protocol uses pulse distance encoding of the message bits.
- *        Each pulse burst (mark – RC transmitter ON) is 562.5µs in length,
- *        at a carrier frequency of 38kHz (26.3µs). Bits as follows:
- *         -	Logical '0' – a 562.5µs pulse burst followed by a 562.5µs space,
+ *        Each pulse burst (mark - RC transmitter ON) is 562.5 us in length,
+ *        at a carrier frequency of 38kHz (26.3 us). Bits as follows:
+ *         -	Logical '0' - a 562.5 us pulse burst followed by a 562.5 us space,
  *                         with a total transmit time of 1.125ms
- *         -	Logical '1' – a 562.5µs pulse burst followed by a 1.6875ms space,
+ *         -	Logical '1' - a 562.5 us pulse burst followed by a 1.6875ms space,
  *                         with a total transmit time of 2.25ms
  *
  *        The message (least significant bit first) transmitted in order:
@@ -15,7 +15,7 @@
  *         -	the 8-bit bitwise negation of the address
  *         -	the 8-bit command
  *         -	the 8-bit bitwise negation of the command
- *         -	a final 562.5µs pulse burst to signify the end of message transmission.
+ *         -	a final 562.5 us pulse burst to signify the end of message transmission.
  *
  *        If the key on the remote controller is kept depressed, a repeat code will be issued,
  *        typically around 40ms after the pulse burst that signified the end of the message
@@ -23,7 +23,7 @@
  *        The repeat code consists of the following, in order:
  *         -	a 9ms leading pulse burst
  *         -	a 2.25ms space
- *         -	a 562.5µs pulse burst to mark the end of the space.
+ *         -	a 562.5 us pulse burst to mark the end of the space.
  *
  * @version 1.0.0
  *******************************************************************************
@@ -42,10 +42,12 @@
 #include <errno.h>
 #include "../sl_system_config.h"
 #include "sl_ir_led.h"
+#include "assert.h"
 #include "em_cmu.h"
 #include "em_gpio.h"
 #include "em_timer.h"
-#include "dmadrv.h"
+#include "em_ldma.h"
+#include "sl_dma_manager.h"
 #include "sl_sleep.h"
 #include "sl_sleeptimer.h"
 
@@ -144,7 +146,7 @@ SL_STATIC_ASSERT((SYS_CNF_IR_LED_IO_PORT != SL_GPIO_PORT_A) && (SYS_CNF_IR_LED_I
 static void ir_led_timer_init_carrier(void);
 static void ir_led_timer_init_modulator(void);
 static void ir_led_dma_init(void);
-static bool ir_led_on_dma_transfer_complete(unsigned int channel, unsigned int sequence, void *user_param);
+static void ir_led_dma_irq_callback(void);
 static void ir_led_on_repeat_timer_callback(sl_sleeptimer_timer_handle_t *handle, void *data);
 static inline void ir_led_transfer_start(const LDMA_Descriptor_t *timing_descriptor, uint16_t init_value);
 
@@ -152,8 +154,8 @@ static inline void ir_led_transfer_start(const LDMA_Descriptor_t *timing_descrip
 static volatile bool ir_led_transfer_ongoing;
 static uint32_t ir_led_transfer_repeat_count;
 
-static unsigned int ir_led_dma_ch_route_en;
-static unsigned int ir_led_dma_ch_top_val;
+static uint8_t ir_led_dma_ch_route_en;
+static uint8_t ir_led_dma_ch_top_val;
 static sl_sleeptimer_timer_handle_t ir_led_repeat_timer_handle;
 
 static uint16_t ir_led_dma_data_arr_data_code_timings[1 + 1 + (2 * 4 * 8) + 1 + 1]; //burst, space, (address, neg address, command, neg command), burst, end
@@ -259,12 +261,12 @@ static void ir_led_timer_init_modulator(void)
 
 static void ir_led_dma_init(void)
 {
-  Ecode_t sts = DMADRV_Init();
-  SL_ASSERT(ECODE_OK == sts || ECODE_EMDRV_DMADRV_ALREADY_INITIALIZED == sts);
+  sl_status_t sts = sl_dma_manager_allocate_channel(NULL, &ir_led_dma_ch_route_en);
+  sts |= sl_dma_manager_allocate_channel(NULL, &ir_led_dma_ch_top_val);
+  SL_ASSERT(SL_STATUS_OK == sts);
 
-  sts = DMADRV_AllocateChannel(&ir_led_dma_ch_route_en, NULL);
-  sts |= DMADRV_AllocateChannel(&ir_led_dma_ch_top_val, NULL);
-  SL_ASSERT(ECODE_OK == sts);
+  sts = sl_dma_manager_register_channel_irq_callback(NULL, ir_led_dma_ch_top_val, ir_led_dma_irq_callback);
+  SL_ASSERT(SL_STATUS_OK == sts);
 }
 
 int sl_ir_led_send(uint8_t address, uint8_t command, uint32_t repeat_limit)
@@ -332,26 +334,21 @@ static void ir_led_on_repeat_timer_callback(sl_sleeptimer_timer_handle_t *handle
   }
 }
 
-static bool ir_led_on_dma_transfer_complete(unsigned int channel, unsigned int sequence, void *user_param)
+static void ir_led_dma_irq_callback(void)
 {
-  (void)channel;
-  (void)sequence;
-  (void)user_param;
-
-  DMADRV_StopTransfer(ir_led_dma_ch_route_en);
+  LDMA_StopTransfer(ir_led_dma_ch_route_en);
   TIMER_Enable(IR_LED_TIMER_MODULATOR, false);
   TIMER_CounterSet(IR_LED_TIMER_MODULATOR, 0);
   TIMER_TopSet(IR_LED_TIMER_MODULATOR, ir_led_timer_modulator_us_to_ticks(IR_LED_TIMER_MODULATOR_START_DELAY_US));
   sl_sleep_deep_enable(true);
   GPIO->TIMERROUTE[IR_LED_TIMER_CARRIER_NUM].ROUTEEN = 0;
-  return false;
 }
 
 static inline void ir_led_transfer_start(const LDMA_Descriptor_t *timing_descriptor, uint16_t init_value)
 {
   sl_sleep_deep_enable(false);
-  DMADRV_LdmaStartTransfer(ir_led_dma_ch_top_val, (void*)&ir_led_dma_transfer_cfg, (void*)timing_descriptor, ir_led_on_dma_transfer_complete, NULL);
-  DMADRV_LdmaStartTransfer(ir_led_dma_ch_route_en, (void*)&ir_led_dma_transfer_cfg, (void*)&ir_led_dma_descriptor_route_en, NULL, NULL);
+  LDMA_StartTransfer(ir_led_dma_ch_top_val, &ir_led_dma_transfer_cfg, timing_descriptor);
+  LDMA_StartTransfer(ir_led_dma_ch_route_en, &ir_led_dma_transfer_cfg, &ir_led_dma_descriptor_route_en);
 
   TIMER_TopBufSet(IR_LED_TIMER_MODULATOR, init_value);
   TIMER_Enable(IR_LED_TIMER_MODULATOR, true);

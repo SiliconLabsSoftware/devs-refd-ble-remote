@@ -20,37 +20,6 @@
 #include "sl_system_config.h"
 
 // Local function prototypes ---------------------------------------------------
-
-/***************************************************************************//**
- * @brief Get the current core clock frequency in Hz based on the active clock source.
- *
- * This function reads the current HFCLK source from CMU->SYSCLKCTRL and returns
- * the corresponding frequency as configured in compile-time constants.
- *
- * @return Core clock frequency in Hz.
- ******************************************************************************/
-static uint32_t sl_dwt_handler_get_core_clock_freq(void);
-
-// Local function definitions ---------------------------------------------------
-static uint32_t sl_dwt_handler_get_core_clock_freq(void)
-{
-  const uint32_t clk_sel = CMU->SYSCLKCTRL & _CMU_SYSCLKCTRL_CLKSEL_MASK;
-
-  switch (clk_sel) {
-    case CMU_SYSCLKCTRL_CLKSEL_FSRCO:
-      return HW_CNF_CORE_CLOCK_FSSRCO_FREQ_HZ;
-    case CMU_SYSCLKCTRL_CLKSEL_HFRCODPLL:
-      return HW_CNF_CORE_CLOCK_HFRCODPLL_STARTUP_FREQ_HZ;
-    case CMU_SYSCLKCTRL_CLKSEL_HFXO:
-      return HW_CNF_CORE_CLOCK_HFXO_FREQ_HZ;
-    case CMU_SYSCLKCTRL_CLKSEL_CLKIN0:
-      return HW_CNF_CORE_CLOCK_CLKIN0_FREQ_HZ;
-    default:
-      SL_ASSERT(false); // Unsupported clock source
-      return 0; // Fallback, should not be reached
-  }
-}
-
 // Function definitions --------------------------------------------------------
 void sl_dwt_handler_init(void)
 {
@@ -77,7 +46,7 @@ bool sl_dwt_handler_is_elapsed_ms(uint32_t start_cycle, uint32_t timeout_ms)
   SL_ASSERT(DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk);
 
   const uint32_t elapsed_cycles = DWT->CYCCNT - start_cycle;
-  const uint32_t core_freq_coef = sl_dwt_handler_get_core_clock_freq();
+  const uint32_t core_freq_coef = CMU_ClockFreqGet(cmuClock_SYSCLK);
 
   SL_ASSERT(core_freq_coef > 0);
 
@@ -91,7 +60,7 @@ void sl_dwt_handler_blocking_delay_us(uint32_t timeout_us)
   SL_ASSERT(DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk);
 
   const uint32_t start_cycle = DWT->CYCCNT;
-  const uint32_t core_freq_coef = sl_dwt_handler_get_core_clock_freq();
+  const uint32_t core_freq_coef = CMU_ClockFreqGet(cmuClock_SYSCLK);
 
   SL_ASSERT(core_freq_coef > 0);
 

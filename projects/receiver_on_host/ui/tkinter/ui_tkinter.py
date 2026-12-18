@@ -1,10 +1,13 @@
+## @file ui/tkinter/ui_tkinter.py
+# @brief Tkinter user interface implementation.
+# @ingroup receiver_on_host
 import os
 import queue
 import time
 import threading
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from ui.ui import Ui, EventHandlers, EventType
 from ui.event_bus import EventBus
@@ -12,9 +15,11 @@ from typing import Optional
 
 from ui.tkinter.feedback_pane import FeedbackPane
 from ui.tkinter.audio_pane import AudioPane
+from ui.tkinter.wakeword_pane import WakeWordPane
 from ui.tkinter.ir_pane import IRPane
 from ui.tkinter.remote_pane import RemotePane
 from ui.tkinter.controlbar_pane import ControlBarPane
+from ui.tkinter.pointer_window import PointerWindow
 from ui.tkinter.ui_style import apply_silabs_light_theme, SILABS_LIGHT
 
 from log import get_logger
@@ -24,11 +29,11 @@ class UiTkinter(Ui, tk.Tk):
     """ Tkinter-based user interface for the BLE Remote Receiver application. """
 
     def __init__(self, handlers: EventHandlers, event_bus: Optional[EventBus] = None):
-
         Ui.__init__(self, handlers)
         tk.Tk.__init__(self)
 
         self.event_bus = event_bus
+        self._pointer_window: Optional[PointerWindow] = None
 
         self._set_icon()
         apply_silabs_light_theme(self)
@@ -55,6 +60,8 @@ class UiTkinter(Ui, tk.Tk):
         self.feedback_pane.pack(fill=tk.X, padx=10, pady=(10, 5))
         self.audio_pane = AudioPane(left_container, self.handlers)
         self.audio_pane.pack(fill=tk.X, padx=10, pady=5)
+        self.wakeword_pane = WakeWordPane(left_container, self.handlers)
+        self.wakeword_pane.pack(fill=tk.X, padx=10, pady=5)
         self.ir_pane = IRPane(left_container, self.handlers,
                              button_highlight_callback=self.remote_pane.highlight_button)
         self.ir_pane.pack(fill=tk.X, padx=10, pady=(5, 10))
@@ -64,6 +71,7 @@ class UiTkinter(Ui, tk.Tk):
 
         self.control_bar = ControlBarPane(self, self.handlers)
         self.control_bar.grid(row=1, column=0, sticky="ew")
+        self.control_bar.set_pointer_command(self._open_pointer_window)
 
         self.ui_update_queue = queue.Queue()
         self._start_queue_processor()
@@ -88,6 +96,8 @@ class UiTkinter(Ui, tk.Tk):
             self.event_bus.subscribe(EventType.AI_ANALYSIS, self._on_ai_analysis)
             self.event_bus.subscribe(EventType.AI_ERROR, self._on_ai_error)
             self.event_bus.subscribe(EventType.AI_BUTTON_STATE_CHANGED, self._on_ai_button_state_changed)
+            self.event_bus.subscribe(EventType.WAKE_WORD_DETECTION, self._on_wake_word_detection)
+            self.event_bus.subscribe(EventType.WAKE_WORD_CONTROL_STATE, self._on_wake_word_control_state)
             self.event_bus.subscribe(EventType.AUDIO_PLAYING_STATE, self._on_audio_playing_state)
             self.event_bus.subscribe(EventType.AUDIO_STOPPED_STATE, self._on_audio_stopped_state)
             self.event_bus.subscribe(EventType.IR_HANDLER_READY, self._on_ir_handler_ready)
@@ -104,6 +114,8 @@ class UiTkinter(Ui, tk.Tk):
         self._subscribe(EventType.AI_ANALYSIS, lambda results: self._schedule_ui_update(lambda r=results: self._handle_ai_analysis_complete(r)))
         self._subscribe(EventType.AI_ERROR, lambda error_data: self._schedule_ui_update(lambda ed=error_data: self._handle_ai_error(ed)))
         self._subscribe(EventType.DISCONNECTED, lambda addr: self._schedule_ui_update(lambda a=addr: (self.control_bar.handle_device_disconnected(), self.audio_pane.reset_audio_state())))
+
+        self.after(0, self.control_bar.start_scan_thread)
 
     def _set_icon(self):
         try:
@@ -245,14 +257,19 @@ class UiTkinter(Ui, tk.Tk):
     def _on_connected(self, device_address):
         """Handle CONNECTED event from EventBus."""
         logger.debug("_on_connected called with device_address: %s", device_address)
-        self._schedule_ui_update(lambda: self.control_bar.set_connected_state(True))
+        self._schedule_ui_update(lambda: (
+            self.control_bar.set_connected_state(True),
+            self.wakeword_pane.set_connected_state(True),
+        ))
 
     def _on_disconnected(self, device_address):
         """Handle DISCONNECTED event from EventBus."""
         logger.debug("_on_disconnected called with device_address: %s", device_address)
-        self._schedule_ui_update(lambda addr=device_address: (
+        self._schedule_ui_update(lambda: (
             self.control_bar.handle_device_disconnected(),
-            self.audio_pane.reset_audio_state()
+            self.audio_pane.reset_audio_state(),
+            self.wakeword_pane.set_connected_state(False),
+            self._close_pointer_window(),
         ))
 
     def _on_battery_voltage(self, voltage):
@@ -330,6 +347,14 @@ class UiTkinter(Ui, tk.Tk):
             enabled = bool(data)
         self._schedule_ui_update(lambda e=enabled: self.audio_pane.update_ai_button_state(e))
 
+    def _on_wake_word_detection(self, statistics):
+        """Handle WAKE_WORD_DETECTION event from EventBus."""
+        self._schedule_ui_update(lambda s=statistics: self.wakeword_pane.update_statistics(s))
+
+    def _on_wake_word_control_state(self, state):
+        """Handle WAKE_WORD_CONTROL_STATE event from EventBus."""
+        self._schedule_ui_update(lambda s=state: self.wakeword_pane.update_control_state(s))
+
     def _on_audio_playing_state(self, data=None):
         """Handle AUDIO_PLAYING_STATE event from EventBus."""
         logger.debug("_on_audio_playing_state called")
@@ -346,3 +371,19 @@ class UiTkinter(Ui, tk.Tk):
         if isinstance(data, dict) and 'ir_receiver' in data:
             ir_receiver = data['ir_receiver']
             self._schedule_ui_update(lambda ir=ir_receiver: self.ir_pane.set_ir_handler(ir))
+
+    def _close_pointer_window(self) -> None:
+        if self._pointer_window is not None:
+            self._pointer_window.close()
+            self._pointer_window = None
+
+    def _open_pointer_window(self) -> None:
+        if self._pointer_window is not None and self._pointer_window.winfo_exists():
+            self._pointer_window.lift()
+            self._pointer_window.focus_set()
+            return
+        try:
+            self._pointer_window = PointerWindow(self, self.handlers, self.event_bus)
+        except Exception as e:
+            logger.error("Pointer demo could not be started: %s", e)
+            messagebox.showerror("Pointer Demo", f"Pointer demo could not be started.\nIt needs a remote with an IMU (advanced remote).\n\n{e}")

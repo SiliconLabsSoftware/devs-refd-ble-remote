@@ -1,3 +1,6 @@
+## @file errors.py
+# @brief Exception types used by the host receiver.
+# @ingroup receiver_on_host
 class AppError(Exception):
     """Base exception for all application errors."""
     pass

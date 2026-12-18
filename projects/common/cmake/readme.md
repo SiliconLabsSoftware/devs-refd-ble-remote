@@ -15,8 +15,9 @@ cmake --preset <TYPE> && cmake --build --preset build_<TYPE>
 
 The "<TYPE>" can be either "release" or "debug".
 
-For a single project, run the commands from the PROJECTNAME_cmake folder.  
-For a solution run the command from the SOLUTIONNAME_cmake folder.
+Run project presets from the relevant `projects/<project>/cmake_gcc` folder.
+The root Makefile is the preferred entrypoint because it runs `slc generate`
+before CMake.
 
 ## User Source Files
 User source files added to the project can be included in the build configuration by editing the CMakeLists.txt file in the sections indicated by comments in that file or by creating a .cmake file and including that file from CMakeLists.txt.

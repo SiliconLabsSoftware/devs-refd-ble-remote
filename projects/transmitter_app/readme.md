@@ -7,7 +7,7 @@ The BLE Remote Transmitter is a battery-powered device combining BLE connectivit
 It features motion detection, voice input and intelligent power management.
 
 ### Debug and release build differences
- - **Debug**
+  - **Debug**
     - Asserts on unexpected errors.
     - Provides detailed logging for development and debugging.
     - EM4 disabled.
@@ -22,64 +22,49 @@ It features motion detection, voice input and intelligent power management.
 
 ### Key Features
 - **Dual Communication**: BLE and IR LED transmission (NEC protocol).
-- **Motion Detection**: Accelerometer-based activity sensing (gyroscope might be also used in the future).
-- **Voice Input**: PDM microphone with voice processing.
+- **Motion Detection**: Motion-based wake on both remotes; BRD9408 also supports LSM6DSM accelerometer and gyroscope streaming.
+- **Voice Input**: PDM microphone on BRD9402 and I2S microphone on BRD9408, with optional ADPCM encoding.
+- **Advanced Voice Control**: BRD9408 supports T5848 microphone wake, local on/off keyword spotting, and buzzer feedback.
 - **Power Management**: Generalized sleep modes, pin latching, and battery monitoring.
 - **LED Feedback**: Activity and backlight LEDs.
 - **Configurable**: Extensive configuration for all peripherals and power management.
 - **Modular Drivers**: Each hardware feature is encapsulated in a dedicated driver (see `drivers/`).
 
 ## Hardware Overview
-- **Target**: Custom board with EFR32BG22
-- **Accelerometer**: Supports ICM-20648 (SPI) and LIS2DE12/LIS2DW12 (I2C)
-- **Gyroscope**: LSM6DSMTR (I2C) for future use
-- **Microphone**: Stereo PDM microphone (e.g., INMP441)
+### Supported boards
+- **BRD9402 (EFR32BG22)**: Choose `HW_VERSION=REMOTE_V1` for v0.1 (LIS2DW12) or `HW_VERSION=REMOTE_V2` for v0.2 (ADXL367).
+- **BRD9408 (EFR32MG24)**: Choose `HW_VERSION=REMOTE_ADVANCED_V1` (default). This board has a passive motion wake sensor and a separate LSM6DSM IMU.
+
+### Components
 - **IR LED**: 38 kHz PWM, NEC protocol
 - **Activity/Backlight LEDs**: PWM, effect possibility
 - **Key matrix**: 6x8 matrix with an extra uniquely handled button
 - **Battery**: Voltage monitoring
+- **Advanced board**: Separate IMU, microphone, and LED/buzzer power control
 
 ### Pin Mapping
-#### Product Increment 1 - BRD4184A
-| Function       | Port | Pin | Description           |
-|----------------|------|-----|-----------------------|
-| IR LED         | A    | 8   | 38kHz PWM output      |
-| Activity LED   | 0    | 5   | Status indicator      |
-| Backlight LED  | 1    | 0   | Backlight control     |
-| Mic Enable     | A    | 0   | Microphone power      |
-| Mic PDM CLK    | C    | 6   | PDM clock             |
-| Mic PDM DATA   | C    | 7   | PDM data              |
-| Accel MOSI     | C    | 0   | SPI MOSI              |
-| Accel MISO     | C    | 1   | SPI MISO              |
-| Accel CLK      | C    | 2   | SPI clock             |
-| Accel CS       | B    | 2   | SPI chip select       |
-| Accel INT      | B    | 3   | Interrupt             |
-| Accel EN       | B    | 4   | Power enable          |
-
-The only external connection is the IR LED which shall be connected to the pin mentioned above.
-(Anode to the pin, cathode to GND, and a current limiting resistor in series.)
-
-#### Product Increment 2 - BRD9402
-Pin mapping is NOT listed here because it is already set in the `sl_system_config.h` file according to the board design (no external connections).
+The [hardware configuration header](../common/src/sl_transmitter_hw_config.h) defines the pin mappings selected by `HW_VERSION`.  
+See the [hardware setup](../../README.md#hardware) for programming and debug connections.
 
 ## Workspace Structure
 ```
 common/                     # Common utilities, code and build scripts
 transmitter_app/            # This project
-├── app/                    # Application logic (state machines, cyclic handlers)
-├── autogen/                # SDK auto-generated files (GATT, linker, CLI, etc.)
-├── config/                 # SDK system and peripheral configuration headers
-├── middleware/             # Reusable middleware components
-├── drivers/                # Modular drivers (LED, IR, accelerometer, battery, sleep, etc.)
-├── transmitter_app_cmake/  # CMake-based build system
-├── main.c, app.c           # Entry points and glue code
-│── cli.c                   # Command Line Interface
-├── system_config.h         # System configuration
-└── readme.md               # This documentation
+|-- app/                    # Application logic (state machines, cyclic handlers)
+|-- autogen/                # SDK auto-generated files (GATT, linker, CLI, etc.)
+|-- config/                 # GATT configuration
+|-- middleware/             # Reusable middleware components
+|-- drivers/                # Modular drivers (LED, IR, accelerometer, battery, sleep, etc.)
+|-- cmake_gcc/              # CMake-based build system
+|-- main.c, app.c           # Entry points and glue code
+|-- cli.c                   # Command Line Interface
+|-- sl_system_config.h      # System configuration
+`-- readme.md               # This documentation
 ```
 
 ## Configuration
-- All system and peripheral settings are in `sl_system_config.h` and in `config/` folder.
+- [Application settings](sl_system_config.h) configure the transmitter firmware.
+- The [GATT configuration](config/btconf/gatt_configuration.btconf) defines the generated GATT database.
 - Key configuration options:
   - Pin mappings
   - BLE advertising/connection
@@ -148,5 +133,5 @@ flowchart TD
 - [Bluetooth Documentation](https://docs.silabs.com/bluetooth/latest/)
 - [UG103.14: Bluetooth LE Fundamentals](https://www.silabs.com/documents/public/user-guides/ug103-14-fundamentals-ble.pdf)
 - [QSG169: Bluetooth SDK v3.x Quick Start Guide](https://www.silabs.com/documents/public/quick-start-guides/qsg169-bluetooth-sdk-v3x-quick-start-guide.pdf)
-- [UG434: Silicon Labs Bluetooth ® C Application Developer's Guide for SDK v3.x](https://www.silabs.com/documents/public/user-guides/ug434-bluetooth-c-soc-dev-guide-sdk-v3x.pdf)
+- [UG434: Silicon Labs Bluetooth (R) C Application Developer's Guide for SDK v3.x](https://www.silabs.com/documents/public/user-guides/ug434-bluetooth-c-soc-dev-guide-sdk-v3x.pdf)
 - [Bluetooth Training](https://www.silabs.com/support/training/bluetooth)

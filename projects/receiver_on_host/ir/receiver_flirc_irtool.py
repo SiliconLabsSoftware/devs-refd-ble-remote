@@ -1,3 +1,6 @@
+## @file ir/receiver_flirc_irtool.py
+# @brief Flirc irtools receiver implementation.
+# @ingroup receiver_on_host
 import os
 import sys
 import re
@@ -21,13 +24,14 @@ IR_SETUP_ERROR_MSG = (
     "Please check:\n"
     "1. Flirc USB device is connected\n"
     "2. Flirc application is installed\n"
-    "3. 'irtools' command is available in PATH"
+    "4. 'irtool_path' is correctly configured in the config.json"
 )
 
 class IrReceiverFlircIrTool:
     """IR receiver implementation using Flirc irtools. Cross-platform IR communication."""
 
-    def __init__(self) -> None:
+    def __init__(self, path = 'irtools') -> None:
+        self._tool_path = path
         self._stop_event = threading.Event()
         self._lock = threading.RLock()
         self._ir_monitor_thread = None
@@ -52,7 +56,7 @@ class IrReceiverFlircIrTool:
 
             # Run 'irtools decode -l' to check if USB device is connected
             process = subprocess.Popen(
-                ['irtools', 'decode', '-l'],
+                [self._tool_path, 'decode', '-l'],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True
@@ -136,7 +140,7 @@ class IrReceiverFlircIrTool:
         try:
             logger.info("Starting irtools process")
             self._process = subprocess.Popen(
-                ['irtools', 'decode', '-l'],
+                [self._tool_path, 'decode', '-l'],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True

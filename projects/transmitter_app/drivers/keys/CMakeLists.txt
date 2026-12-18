@@ -6,5 +6,5 @@ target_include_directories(transmitter_driver_keys_lib PUBLIC
 )
 target_link_libraries(transmitter_driver_keys_lib PRIVATE
   transmitter_driver_platform_abstraction_lib
-  slc_transmitter_app
+  slc
 )

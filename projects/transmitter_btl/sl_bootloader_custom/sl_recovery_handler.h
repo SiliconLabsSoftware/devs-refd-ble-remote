@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_recovery_handler.h
  * @brief Recovery handler header file
+ * @ingroup ble_remote_bootloader
  *******************************************************************************
  * # License
  * <b>Copyright 2021 Silicon Laboratories Inc. www.silabs.com</b>

@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_acc.h
- * @brief
+ * @brief Public API for the sl_acc module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License
@@ -57,9 +58,9 @@ void sl_acc_deinit(void);
  * Reads the current acceleration values in mg for the X, Y, and Z axes.
  * The values are returned through the provided pointers.
  *
- * @param x Pointer to store X axis acceleration value in ug.
- * @param y Pointer to store Y axis acceleration value in ug.
- * @param z Pointer to store Z axis acceleration value in ug.
+ * @param[out] x_ug Pointer to store X axis acceleration value in ug.
+ * @param[out] y_ug Pointer to store Y axis acceleration value in ug.
+ * @param[out] z_ug Pointer to store Z axis acceleration value in ug.
  * @return 0 on success, or an error code on failure.
  */
 int sl_acc_get_acceleration(int32_t *x_ug, int32_t *y_ug, int32_t *z_ug);

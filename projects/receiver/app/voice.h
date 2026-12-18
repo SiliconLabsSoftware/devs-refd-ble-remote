@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file voice.h
- * @brief
+ * @brief Voice transmission and local voice-control API.
+ * @ingroup ble_remote_receiver
  * @version 1.0.0
  *******************************************************************************
  * # License
@@ -35,7 +36,6 @@ void sl_voice_init(void);
 
 /***************************************************************************//**
  * @brief Stops the voice audio stream on the local audio devices.
- * @return 0 on success, or an error code on failure.
  ******************************************************************************/
 void sl_voice_stop_stream(void);
 
@@ -59,7 +59,7 @@ int sl_voice_trigger_stop_stream_on_remote(void);
 
 /***************************************************************************//**
  * @brief Configure the voice sample rate.
- * @param[in] sample_rate The desired sample rate in kHz (only 8/16 is supported).
+ * @param[in] sample_rate_khz The desired sample rate in kHz (only 8/16 is supported).
  ******************************************************************************/
 void sl_voice_config_sample_rate(uint8_t sample_rate_khz);
 

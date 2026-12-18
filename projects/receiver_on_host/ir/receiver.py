@@ -1,3 +1,6 @@
+## @file ir/receiver.py
+# @brief Abstract IR receiver interface.
+# @ingroup receiver_on_host
 from abc import ABC, abstractmethod
 from typing import Callable
 

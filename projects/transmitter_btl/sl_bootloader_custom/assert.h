@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file assert.h
- * @brief
+ * @brief Public API for the assert module.
+ * @ingroup ble_remote_bootloader
  * @version 1.0.0
  *******************************************************************************
  * # License
@@ -21,6 +22,10 @@
 extern "C" {
 #endif
 
+/***************************************************************************//**
+ * @defgroup ble_remote_bootloader Bootloader APIs
+ * @brief Custom bootloader support interfaces.
+ *****************************************************************************/
 // Macros ----------------------------------------------------------------------
 #define __SLI_ASSERT_NUM_TO_STR(x) #x
 #define SLI_ASSERT_NUM_TO_STR(x)   __SLI_ASSERT_NUM_TO_STR(x)

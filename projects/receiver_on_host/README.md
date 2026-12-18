@@ -1,7 +1,6 @@
 
 # BLE Receiver on Host tool
 > Desktop tool to scan & connect to a BLE remote and acts as a receiver.  
-![App screenshot](screenshot.png)
 
 ### What it does
 - **Scan & connect** to a BLE remote using Bleak.
@@ -9,7 +8,9 @@
 - **Display key presses** and **battery** information from GATT characteristics.
 - **IR (optional):** capture scancodes using the vendor `irtools` CLI and display key presses.
 - **AI (optional):** send the recorded WAV to a Gemini model for quick analysis.
-- **Cross‑platform UI:** Tkinter-based desktop UI.
+- **Pointer (optional):** use BRD9408 IMU notifications as pointer input.
+- **Wake word diagnostics:** configure the BRD9408 wake mode and view local `on`/`off` detection scores when voice control is enabled in the firmware.
+- **Cross-platform UI:** Tkinter-based desktop UI.
 
 ## Requirements
 
@@ -25,6 +26,7 @@
 - **Windows:** Windows BLE APIs (built-in)
 - **macOS:** CoreBluetooth (built-in)
 - **Linux:** BlueZ stack (must be installed and running)
+- **All platforms:** a Bluetooth LE adapter and Tkinter for the GUI
 
 ### Optional Features
 - **IR capture:** Flirc software + IR USB receiver
@@ -32,32 +34,31 @@
 
 ## Project layout
 ```
-ble-receiver-tool/
-├─ ai/                # AI client and integration (Gemini)
-├─ audio/             # ADPCM decode, WAV writer, audio controller
-├─ bt/                # BLE central abstraction and Bleak-based implementation
-├─ ir/                # IR receiver abstraction and `irtools`-based implementation
-├─ ui/                # Tkinter UI and event bus
-├─ app.py             # Application composition & orchestration
-├─ main.py            # Entry point
-├─ config.py/json     # Defaults + runtime configuration
-─ requirements.txt   # Python dependencies
+projects/receiver_on_host/
+|-- ai/                # AI client and integration (Gemini)
+|-- audio/             # ADPCM decode, WAV writer, audio controller
+|-- bt/                # BLE central abstraction and Bleak-based implementation
+|-- ir/                # IR receiver abstraction and `irtools`-based implementation
+|-- pointer/           # IMU pointer processing
+|-- wakeword/          # Remote wake mode and keyword detection diagnostics
+|-- ui/                # Tkinter UI and event bus
+|-- app.py             # Application composition & orchestration
+|-- main.py            # Entry point
+|-- config.py/json     # Defaults + runtime configuration
+`-- requirements.txt   # Python dependencies
 ```
 
 ## Setup
 ### Prerequisites
-- Python 3.11+ installed and in PATH
-- Verify: `python --version`
-- Flirc tool installed from [flirc.tv](https://flirc.tv/)
-- Verify: `irtools --version` command line shall work
+- Python 3.11+ installed (and on `PATH`). Verify with `python --version` on Windows
+  or `python3 --version` on macOS and Linux.
+- Flirc tool from [flirc.tv](https://flirc.tv/) is required only for optional
+  IR capture. Set `irtool_path` in `config.json` if `irtools` is not on PATH.
+- Run the manual setup commands below from `projects/receiver_on_host/`.
 
 ### Windows
-
 #### Installation Steps
 ```batch
-REM Navigate to project directory
-cd tools\receiver_on_host
-
 REM Create virtual environment
 python -m venv venv
 
@@ -75,18 +76,12 @@ If you need to start fresh, remove existing venv:
 rmdir /s /q venv
 ```
 
-### macOS
-
-**Note:** If using system Python and encountering Tkinter issues, install Python via Homebrew:
-  ```bash
-  brew install python-tk
-  ```
+### Linux and macOS
+If `python3 -m tkinter` fails, install the Tkinter package for your Python installation.  
+For example, use `python3-tk` on Ubuntu or the matching `python-tk` formula for Homebrew Python on macOS.
 
 #### Installation Steps
 ```bash
-# Navigate to project directory
-cd tools/receiver_on_host
-
 # Create virtual environment
 python3 -m venv venv
 
@@ -104,43 +99,21 @@ If you need to start fresh, remove existing venv:
 rm -rf venv
 ```
 
-### Linux (Ubuntu/Debian)
-
-#### Installation Steps
-```bash
-# Navigate to project directory
-cd tools/receiver_on_host
-
-python3.11 -m venv venv
-
-# Activate virtual environment
-source venv/bin/activate
-
-# Upgrade pip and install dependencies
-pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-#### Clean Install (Optional)
-```bash
-rm -rf venv
-```
-
 ## Optional Configuration
 
 ### AI Analysis (Gemini)
+If you don't have a Gemini API key,
+[create one](https://ai.google.dev/gemini-api/docs/api-key).
 
 #### Option 1: Environment Variables
 **Windows:**
 ```batch
 set GEMINI_API_KEY=your-api-key-here
-set GEMINI_MODEL=gemini-2.5-flash
 ```
 
 **macOS/Linux:**
 ```bash
 export GEMINI_API_KEY="your-api-key-here"
-export GEMINI_MODEL="gemini-2.5-flash"  # Optional, defaults to gemini-2.5-flash
 ```
 
 #### Option 2: Configuration File
@@ -151,30 +124,36 @@ Edit `config.json`:
   "ai_model_name": "gemini-2.5-flash"
 }
 ```
+
+The application reads the model name from `ai_model_name`; it does not read a
+`GEMINI_MODEL` environment variable.
+
 ### App Usage
+From the repository root, `make receiver_on_host` creates the virtual
+environment, installs dependencies, and starts the tool.
+
+If you used the manual setup instead, run these commands from `projects/receiver_on_host/`:
 
 **Windows:**
 ```batch
-cd tools\receiver_on_host
 venv\Scripts\activate
 python main.py
 ```
 
 **macOS:**
 ```bash
-cd tools/receiver_on_host
 source venv/bin/activate
 python main.py
 ```
 
 **Linux:**
 ```bash
-cd tools/receiver_on_host
 source venv/bin/activate
 python main.py
 # BLE sometimes requires elevated privileges on Linux then run with this:
 sudo -E env PATH=$PATH python main.py
 ```
+
 ### Application Workflow
 1. **Scan** for BLE devices
 2. **Connect** to your remote
@@ -182,18 +161,19 @@ sudo -E env PATH=$PATH python main.py
 4. **Play** the recorded WAV file
 5. **(Optional)** Click **Analyze** to send audio to Gemini AI
 
-
-
 ## Configuration
-Runtime configuration lives in **`config.json`** at the repo root.
+Runtime configuration lives in
+**`projects/receiver_on_host/config.json`**.
 
 | Key               | Example                  | Notes                                                            |
 | ----------------- | ------------------------ | ---------------------------------------------------------------- |
 | `logging_level`   | `INFO`                   | DEBUG/INFO/WARNING/ERROR                                         |
 | `scan_timeout`    | `6.0`                    | Seconds to scan for BLE peripherals                              |
 | `remote_adv_name` | `BLE Remote Transmitter` | Expected advertised name of the target peripheral                |
+| `irtool_path`     | `irtools`                | Optional Flirc tool path                                         |
 | `ai_api_key`      | ``                       | Optional. If empty, can be provided via `GEMINI_API_KEY` env var |
 | `ai_model_name`   | `gemini-2.5-flash`       | Optional. Defaults to `gemini-2.5-flash`                         |
+| `pointer_*`       | See `config.json`        | Pointer sensitivity, axis, deadband, stationary, and bias tuning |
 
 
 ## GATT characteristics
@@ -219,13 +199,22 @@ These are read/written by the host to configure and receive data from the remote
 | `ForceKey`               | `a788971a-0ef3-449e-a10b-e58f9f4eae72` |
 | `Accelerometer`          | `9a964383-63e8-47bb-a32c-8590d1685ae4` |
 | `AccelerometerThreshold` | `e8dc605b-6518-4cf7-a1d0-60f0e54f6e6a` |
-
+| `ImuSensorData`           | `d21cb8e5-70f9-4773-a166-e69fb6e82707` |
+| `ImuSensorConfig`         | `5400c0bc-8a8b-46f8-8eec-9181df2b6616` |
+| `ImuSamplingStart`        | `1bc26062-0aa3-4f85-b4c0-6da2ea4fbc2f` |
+| `ImuSamplingEnable`       | `b2b86898-831a-42f0-ae18-6b37d968de8a` |
+| `VoiceAiDetection`       | `eca5128f-0d40-4be3-92fd-599c2b21f455` |
+| `AudioWakeEnable`        | `2356c90c-9bd2-4cea-a0d2-ca509813e49d` |
+| `VoiceAiEnable`          | `3746ff5f-f348-40a6-a032-00745714a0a6` |
+| `VoiceAiStartStop`       | `54cfb6b5-973b-4cf4-ade9-06a26c10ec99` |
+| `AudioWakeStartStop`     | `ef8cff2a-e10d-44cf-9884-fe6a03729d96` |
 
 ## SW architecture
-The application is split into **four domain apps**—**BLE**, **Audio**, **IR**, **AI**—coordinated by a thin **App** layer.  
-A **UI** layer (Tkinter) binds user actions to domain handlers via a thread‑safe **EventBus**.
+The **App** layer coordinates BLE, audio, IR, Gemini analysis, the IMU pointer,
+and wake word diagnostics.
+A **UI** layer (Tkinter) binds user actions to domain handlers via a thread-safe **EventBus**.
 
-### Class diagrams
+### Core class diagram
 ```mermaid
 classDiagram
     class App {
@@ -315,7 +304,7 @@ classDiagram
 ```
 
 ### Sequence diagrams
-**Scan → Connect → Stream audio → Analyze**
+**Scan -> Connect -> Stream audio -> Analyze**
 ```mermaid
 sequenceDiagram
     participant M as main.py
@@ -341,7 +330,7 @@ sequenceDiagram
     App-->>UI: connected
 
     Bt-->>Au: notify(AudioData, bytes)
-    Au->>Au: decode ADPCM → PCM
+    Au->>Au: decode ADPCM -> PCM
     Au->>Au: write WAV, update stats
     Au-->>Bus: publish AUDIO_* events
     UI-->>Bus: react & update labels
@@ -351,7 +340,7 @@ sequenceDiagram
     AI-->>UI: summary text
 ```
 
-**Start IR → Monitor scancodes → Stop**
+**Start IR -> Monitor scancodes -> Stop**
 ```mermaid
 sequenceDiagram
     participant UI as UiTkinter
@@ -400,42 +389,6 @@ flowchart TD
     G --> H[Update frame stats]
     H --> I[Publish AUDIO_* events]
 ```
-## Building Standalone Executable
-
-### Prerequisites
-Ensure PyInstaller is installed (included in requirements.txt):
-```bash
-pip install pyinstaller
-```
-
-### Build Commands
-
-**Windows:**
-```batch
-pyinstaller -F ^
-  --add-data "config.json;." ^
-  --add-data "silabsicon.png;." ^
-  --name "ble-receiver-tool" ^
-  main.py
-```
-
-**macOS/Linux:**
-```bash
-pyinstaller -F \
-  --add-data "config.json:." \
-  --add-data "silabsicon.png:." \
-  --hidden-import tkinter \
-  --hidden-import tkinter.ttk \
-  --hidden-import tkinter.messagebox \
-  --hidden-import tkinter.filedialog \
-  --collect-submodules tkinter \
-  --name "ble-receiver-tool" \
-  main.py
-```
-
-### Output
-Executable will be in `dist/ble-receiver-tool` (or `dist/ble-receiver-tool.exe` on Windows).
-
 ## License
 This project have the some license requirements as the main project.
-Check [License.md](./../../LICENSE.md) file for the license details.
+Check [LICENSE.md](../../LICENSE.md) file for the license details.

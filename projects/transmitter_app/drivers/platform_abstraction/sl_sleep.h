@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_sleep.h
  * @brief General sleep/timer component
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  ******************************************************************************/
 #ifndef SL_SLEEP_H
@@ -38,7 +39,7 @@ void sl_sleep_light_enable(bool enable);
  *
  * @warning To be able to use by multiple components, it uses a call count mechanism (disable and enable count shall match to re-enable).
  *
- *  @param enable If true, sleep entry is restricted (disabled). If false, sleep entry is unrestricted (enabled).
+ *  @param enable If true, deep sleep is unrestricted (enabled). If false, deep sleep entry is restricted.
  */
 void sl_sleep_deep_enable(bool enable);
 

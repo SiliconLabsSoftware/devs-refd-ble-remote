@@ -11,7 +11,6 @@
 static const uint32_t key_matrix_rows[] = SYS_CNF_KEY_MATRIX_ROWS;
 static const uint32_t key_matrix_cols[] = SYS_CNF_KEY_MATRIX_COLS;
 static const uint32_t recovery_key_combination[] = SYS_CNF_RECOVERY_KEY_SW_COMBINATION;
-static const uint32_t recovery_key_count = SYS_CNF_ARR_LEN(recovery_key_combination);
 
 // Local function prototypes ---------------------------------------------------------
 /**
@@ -56,7 +55,7 @@ static uint64_t sl_recovery_scan_matrix(void)
       sl_gpio_get_pin_input(&row_config, &button_state);
       if (button_state) {
         // Set the bit for the pressed button in the matrix state
-        matrix_button_state |= (1ULL << (col_idx * SYS_CNF_ARR_LEN(key_matrix_cols) + row_idx));
+        matrix_button_state |= (1ULL << (row_idx * SYS_CNF_ARR_LEN(key_matrix_cols) + col_idx));
       }
     }
     sl_gpio_clear_pin(&col_config);
@@ -70,19 +69,8 @@ static bool sl_recovery_check_key_combination(void)
   uint64_t recovery_key_state = 0;
 
   // Calculate recovery key position in the matrix
-  for (uint32_t i = 0; i < recovery_key_count; i++) {
-    uint32_t converted_recovery_key_combination = recovery_key_combination[i] - 1;
-    uint8_t pos_r = (uint8_t)(converted_recovery_key_combination / SYS_CNF_ARR_LEN(key_matrix_cols));
-    uint8_t pos_c = (uint8_t)(converted_recovery_key_combination % SYS_CNF_ARR_LEN(key_matrix_cols));
-
-    const uint64_t recovery_key_bit = (1ULL << (pos_c * SYS_CNF_ARR_LEN(key_matrix_rows) + pos_r));
-    if (!(recovery_key_bit & matrix_button_state)) {
-      // If any of the recovery keys is not pressed, return false
-      return false;
-    } else {
-      // Set the bit for the pressed recovery key in the recovery key state
-      recovery_key_state |= recovery_key_bit;
-    }
+  for (uint32_t i = 0; i < SYS_CNF_ARR_LEN(recovery_key_combination); i++) {
+    recovery_key_state |=  (1ULL << (recovery_key_combination[i] - 1));
   }
 
   return (matrix_button_state == recovery_key_state);

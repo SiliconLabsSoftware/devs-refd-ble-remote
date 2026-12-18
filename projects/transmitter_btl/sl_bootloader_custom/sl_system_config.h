@@ -36,24 +36,19 @@ extern "C" {
 
 // Recovery handler driver ----------------------------------------------------
 #define SYS_CNF_RECOVERY_ENTER_TIMEOUT_MS      10000
-
-// Calculating from the number of the switches is faster than using the GPIO pin numbers directly.
-// The switch positions are defined in the reference design, and the matrix is defined as follows:
-// COL0 COL2 ... COL7
-// SW01 SW02 ... SW08 ROW0
-// SW10 SW12 ... SW18 ROW1
-// .......................
-// SW41 SW42 ... SW48 ROW5
-#if HW_CNF_HW_VERSION_IS(HW_CNF_HW_VERSION_THUNDERBOARD)
-  #define SYS_CNF_RECOVERY_KEY_SW_COMBINATION  { 1, 4 }
-#else
-  #define SYS_CNF_RECOVERY_KEY_SW_COMBINATION  { 28, 48 }
-#endif
+#define SYS_CNF_RECOVERY_KEY_SW_COMBINATION    HW_CNF_BOOTLOADER_RECOVERY_KEY_SW_COMBINATION
 
 // LED handler driver -----------------------------------------------------
+#if defined(HW_CNF_SS_PWR_CTRL_BOOST_EN_PORT) && defined(HW_CNF_SS_PWR_CTRL_BOOST_EN_PIN)
+#define SYS_CNF_LED_ACTIVITY_CONFIG {                                                       \
+    HW_CNF_PORT_PIN_SET(HW_CNF_SS_PWR_CTRL_BOOST_EN_PORT, HW_CNF_SS_PWR_CTRL_BOOST_EN_PIN), \
+    HW_CNF_PORT_PIN_SET(HW_CNF_LED_ACTIVITY_IO_PORT, HW_CNF_LED_ACTIVITY_IO_PIN)            \
+}
+#else
 #define SYS_CNF_LED_ACTIVITY_CONFIG {                                            \
     HW_CNF_PORT_PIN_SET(HW_CNF_LED_ACTIVITY_IO_PORT, HW_CNF_LED_ACTIVITY_IO_PIN) \
 }
+#endif
 
 // Apploader configuration -----------------------------------------------------
 #define SYS_CNF_INCATIVITY_TIMEOUT_MS           30000

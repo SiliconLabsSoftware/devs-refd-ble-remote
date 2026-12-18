@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_pwr_ctrl.h
- * @brief
+ * @brief Peripheral power-domain control API.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License
@@ -27,6 +28,11 @@ extern "C" {
 typedef enum {
   SL_PWR_CTRL_DOMAIN_BATTERY,
   SL_PWR_CTRL_DOMAIN_MIC,
+  SL_PWR_CTRL_DOMAIN_ACTIVITY_LED,
+  SL_PWR_CTRL_DOMAIN_BACKLIGHT_LED,
+  SL_PWR_CTRL_DOMAIN_BUZZER,
+  SL_PWR_CTRL_DOMAIN_IMU,
+  //
   SL_PWR_CTRL_DOMAIN_MAX
 } sl_pwr_ctrl_domain_t;
 

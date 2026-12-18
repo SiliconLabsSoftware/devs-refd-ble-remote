@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file
  * @brief Biquadratic filters interface.
+ * @ingroup ble_remote_transmitter
  *******************************************************************************
  * # License
  * <b>Copyright 2020 Silicon Laboratories Inc. www.silabs.com</b>

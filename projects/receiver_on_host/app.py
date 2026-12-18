@@ -1,3 +1,7 @@
+## @file app.py
+# @brief Application composition root and domain coordinator.
+# @defgroup receiver_on_host Receiver on Host
+# @brief Python modules for the desktop BLE receiver.
 import os
 import sys
 import threading
@@ -9,6 +13,8 @@ from audio.audio_app import AudioApp
 from bt.bt_app import BtApp
 from ir.ir_app import IrApp
 from ai.ai_app import AiApp
+from pointer.pointer_app import PointerApp
+from wakeword.wakeword_app import WakeWordApp
 from ui.ui import EventHandlers, EventType
 from ui.tkinter.ui_tkinter import UiTkinter
 from ui.event_bus import EventBus
@@ -93,6 +99,21 @@ class App:
             event_bus=self.event_bus
         )
         logger.debug("AiApp created successfully")
+
+        logger.debug("Creating PointerApp...")
+        self.pointer_app = PointerApp.create(
+            config=self.config,
+            bt_app=self.bt_app,
+            event_bus=self.event_bus
+        )
+        logger.debug("PointerApp created successfully")
+
+        logger.debug("Creating WakeWordApp...")
+        self.wakeword_app = WakeWordApp.create(
+            bt_app=self.bt_app,
+            event_bus=self.event_bus
+        )
+        logger.debug("WakeWordApp created successfully")
         logger.debug("All domain apps initialized")
 
     def run(self):
@@ -107,7 +128,10 @@ class App:
             audio_stop=self._audio_stop,
             ir_start=self._ir_start,
             ir_stop=self._ir_stop,
-            ai_analyze=self._ai_analyze
+            ai_analyze=self._ai_analyze,
+            pointer_enable=self._pointer_enable,
+            pointer_disable=self._pointer_disable,
+            wake_mode=self.wakeword_app.set_mode,
         )
         logger.debug("EventHandlers created")
 
@@ -184,6 +208,13 @@ class App:
 
     def _ai_analyze(self):
         self.ai_app._ai_analyze()
+
+    def _pointer_enable(self, x_max: float, y_max: float) -> None:
+        self.pointer_app.set_bounds(x_max, y_max)
+        self.pointer_app.enable()
+
+    def _pointer_disable(self) -> None:
+        self.pointer_app.disable()
 
 def create_app_dependencies() -> AppDependencies:
     """Create all dependencies for App. Composition root for dependency injection.

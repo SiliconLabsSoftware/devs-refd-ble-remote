@@ -1,3 +1,6 @@
+## @file platform_handler.py
+# @brief Platform-specific host receiver helpers.
+# @ingroup receiver_on_host
 from enum import Enum, auto
 from dataclasses import dataclass
 from typing import Optional, Tuple
@@ -239,35 +242,24 @@ class Platform:
     @staticmethod
     def get_executable_directory() -> Path:
         try:
-            if hasattr(sys, '_MEIPASS'):
-                return Path(sys.executable).parent
+            script_path = Path(sys.argv[0]).resolve()
+
+            if script_path.is_file():
+                return script_path.parent
+            elif script_path.is_dir():
+                return script_path
             else:
-                script_path = Path(sys.argv[0]).resolve()
+                try:
+                    import __main__
+                    if hasattr(__main__, '__file__'):
+                        main_file = Path(__main__.__file__).resolve()
+                        return main_file.parent
+                except Exception:
+                    pass
 
-                if script_path.is_file():
-                    return script_path.parent
-                elif script_path.is_dir():
-                    return script_path
-                else:
-                    try:
-                        import __main__
-                        if hasattr(__main__, '__file__'):
-                            main_file = Path(__main__.__file__).resolve()
-                            return main_file.parent
-                    except Exception:
-                        pass
-
-                    return Path(__file__).parent
+                return Path(__file__).parent
         except Exception:
             return Path.cwd()
-
-    @staticmethod
-    def is_pyinstaller_bundle() -> bool:
-        return hasattr(sys, '_MEIPASS')
-
-    @staticmethod
-    def is_script_execution() -> bool:
-        return not Platform.is_pyinstaller_bundle()
 
     # Python version detection methods
     @staticmethod

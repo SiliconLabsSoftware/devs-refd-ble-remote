@@ -2,7 +2,7 @@
 .PHONY: clean configure build clean_build configure_build
 
 TYPE ?= debug
-PRJ_MACROS ?= ""
+PRJ_MACROS ?=
 
 ifndef CMAKELIST_DIR
 $(error CMAKELIST_DIR is not set)

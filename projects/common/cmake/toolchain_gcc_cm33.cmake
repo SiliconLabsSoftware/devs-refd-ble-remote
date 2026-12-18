@@ -2,44 +2,72 @@ set(CMAKE_SYSTEM_NAME                   Generic)
 set(CMAKE_SYSTEM_PROCESSOR              arm)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE       STATIC_LIBRARY)
 
-if(WIN32)
+if(CMAKE_HOST_WIN32)
   set(EXE_SUFFIX ".exe")
 else()
   set(EXE_SUFFIX "")
 endif()
 
-if(NOT DEFINED USE_DEFAULT_PATH)
-  set(USE_DEFAULT_PATH TRUE)
+set(SLT_EXECUTABLE "$ENV{SLT_EXE}")
+if(SLT_EXECUTABLE STREQUAL "")
+  set(SLT_EXECUTABLE "slt")
 endif()
-if(WIN32)
-  set(DEFAULT_SIMPLICITY_DEV_DIR "C:/SiliconLabs/SimplicityStudio/v5/developer")
-elseif(APPLE)
-  set(DEFAULT_SIMPLICITY_DEV_DIR "/Applications/Simplicity Studio.app/Contents/Eclipse/developer")
+
+if(NOT DEFINED ENV{ARM_GCC_DIR} OR "$ENV{ARM_GCC_DIR}" STREQUAL "")
+  execute_process(COMMAND "${SLT_EXECUTABLE}" where gcc-arm-none-eabi
+                  OUTPUT_VARIABLE ARM_GCC_SLT_PATH
+                  ERROR_QUIET
+                  OUTPUT_STRIP_TRAILING_WHITESPACE)
+endif()
+
+if(NOT DEFINED ENV{POST_BUILD_EXE} OR "$ENV{POST_BUILD_EXE}" STREQUAL "")
+  execute_process(COMMAND "${SLT_EXECUTABLE}" where commander
+                  OUTPUT_VARIABLE COMMANDER_SLT_PATH
+                  ERROR_QUIET
+                  OUTPUT_STRIP_TRAILING_WHITESPACE)
+endif()
+
+if(CMAKE_GENERATOR MATCHES "Ninja" AND (NOT DEFINED ENV{NINJA_EXE_PATH} OR "$ENV{NINJA_EXE_PATH}" STREQUAL ""))
+  execute_process(COMMAND "${SLT_EXECUTABLE}" where ninja
+                  OUTPUT_VARIABLE NINJA_SLT_PATH
+                  ERROR_QUIET
+                  OUTPUT_STRIP_TRAILING_WHITESPACE)
+endif()
+
+if(CMAKE_HOST_APPLE)
+  set(COMMANDER_RELATIVE_PATH "Contents/MacOS/commander")
 else()
-  set(DEFAULT_SIMPLICITY_DEV_DIR "/opt/SimplicityStudio_v5/developer")
+  set(COMMANDER_RELATIVE_PATH "commander${EXE_SUFFIX}")
 endif()
 
-if(DEFINED ENV{ARM_GCC_DIR})
+if(DEFINED ENV{ARM_GCC_DIR} AND NOT "$ENV{ARM_GCC_DIR}" STREQUAL "")
   set(TOOLCHAIN_DIR "$ENV{ARM_GCC_DIR}/bin/")
-elseif(USE_DEFAULT_PATH)
-  set(TOOLCHAIN_DIR "${DEFAULT_SIMPLICITY_DEV_DIR}/toolchains/gnu_arm/12.2.rel1_2023.7/bin/")
+elseif(ARM_GCC_SLT_PATH)
+  set(TOOLCHAIN_DIR "${ARM_GCC_SLT_PATH}/bin/")
+else()
+  message(FATAL_ERROR "Could not find ARM GCC. Set ARM_GCC_DIR, set SLT_EXE to the SLT executable, or install gcc-arm-none-eabi with SLT.")
 endif()
 
-if(DEFINED ENV{POST_BUILD_EXE})
+if(NOT EXISTS "${TOOLCHAIN_DIR}arm-none-eabi-gcc${EXE_SUFFIX}")
+  message(FATAL_ERROR "ARM GCC compiler not found at '${TOOLCHAIN_DIR}arm-none-eabi-gcc${EXE_SUFFIX}'.")
+endif()
+
+if(DEFINED ENV{POST_BUILD_EXE} AND NOT "$ENV{POST_BUILD_EXE}" STREQUAL "")
   set(POST_BUILD_EXE "$ENV{POST_BUILD_EXE}")
-elseif(USE_DEFAULT_PATH)
-  set(POST_BUILD_EXE "${DEFAULT_SIMPLICITY_DEV_DIR}/adapter_packs/commander/commander${EXE_SUFFIX}")
+elseif(COMMANDER_SLT_PATH)
+  set(POST_BUILD_EXE "${COMMANDER_SLT_PATH}/${COMMANDER_RELATIVE_PATH}")
+else()
+  message(FATAL_ERROR "Could not find Simplicity Commander. Set POST_BUILD_EXE, set SLT_EXE to the SLT executable, or install commander with SLT.")
 endif()
 
-if(DEFINED ENV{NINJA_EXE_PATH})
+if(DEFINED ENV{NINJA_EXE_PATH} AND NOT "$ENV{NINJA_EXE_PATH}" STREQUAL "")
   set(NINJA_RUNTIME_PATH "$ENV{NINJA_EXE_PATH}")
-elseif(USE_DEFAULT_PATH)
-  set(NINJA_RUNTIME_PATH "${DEFAULT_SIMPLICITY_DEV_DIR}/adapter_packs/ninja/ninja${EXE_SUFFIX}")
+elseif(NINJA_SLT_PATH)
+  set(NINJA_RUNTIME_PATH "${NINJA_SLT_PATH}/ninja${EXE_SUFFIX}")
 endif()
 
-if (CMAKE_GENERATOR MATCHES "Ninja" AND NINJA_RUNTIME_PATH)
-  set(CMAKE_MAKE_PROGRAM ${NINJA_RUNTIME_PATH} CACHE FILEPATH "" FORCE)
-# ELSE: Do nothing, use the default make program
+if(CMAKE_GENERATOR MATCHES "Ninja" AND NINJA_RUNTIME_PATH)
+  set(CMAKE_MAKE_PROGRAM "${NINJA_RUNTIME_PATH}" CACHE FILEPATH "" FORCE)
 endif()
 
 set(TARGET_TRIPLET "arm-none-eabi-")

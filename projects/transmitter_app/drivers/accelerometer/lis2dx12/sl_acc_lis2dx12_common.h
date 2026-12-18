@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_acc_lis2dx12_common.h
- * @brief
+ * @brief Public API for the sl_acc_lis2dx12_common module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License

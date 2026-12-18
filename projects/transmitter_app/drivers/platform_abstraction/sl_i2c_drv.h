@@ -1,5 +1,6 @@
 /***************************************************************************//**
  * @file sl_i2c_drv.h
+ * @ingroup ble_remote_transmitter
  *
  * @version 1.0.0
  *******************************************************************************
@@ -42,6 +43,14 @@ typedef enum {
  * @param sda_port_pin SDA GPIO port and pin number encoded in a single value (by HW_CNF_PORT_PIN_SET).
  */
 int sl_i2c_init(uint8_t i2c_number, uint32_t frequency_hz, uint32_t scl_port_pin, uint32_t sda_port_pin);
+
+/**
+ * @brief Performs an I2C bus recovery.
+ *
+ * Safe to call after a slave power-cycle or after a stuck-bus condition.
+ * Does nothing for I2C instances that are not (yet) initialized.
+ */
+void sl_i2c_recover(uint8_t i2c_number);
 
 /**
  * @brief Reads data from an I2C device.

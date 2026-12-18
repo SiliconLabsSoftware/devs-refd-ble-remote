@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file remote.h
- * @brief
+ * @brief Public API for the remote module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License

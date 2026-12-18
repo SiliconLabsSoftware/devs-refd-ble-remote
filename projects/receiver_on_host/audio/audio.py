@@ -1,3 +1,6 @@
+## @file audio/audio.py
+# @brief Audio frame processing and statistics.
+# @ingroup receiver_on_host
 import threading
 from typing import Optional
 from .adpcm import IMAAdpcmDecoder

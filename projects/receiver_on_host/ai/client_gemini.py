@@ -1,3 +1,6 @@
+## @file ai/client_gemini.py
+# @brief Gemini AI client implementation.
+# @ingroup receiver_on_host
 import os
 from google import genai
 from .client import AiClient

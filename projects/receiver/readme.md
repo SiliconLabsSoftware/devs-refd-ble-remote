@@ -1,7 +1,11 @@
 # BLE Remote Test Receiver
 
 ## Overview
-This project implements a BLE Remote Test Receiver on a Silicon Labs microcontroller. It is designed to receive, process IR remote control signals and voice data over Bluetooth Low Energy (BLE). The receiver supports IR decoding (NEC protocol), voice streaming via I2S and DAC, and provides a command-line interface (CLI) for runtime configuration and diagnostics.
+This project implements a BLE central that scans for the remote transmitter,
+discovers its GATT services, and receives key and voice notifications. It also
+decodes local NEC IR input, outputs received audio through I2S and DAC, and
+provides a command-line interface (CLI) for runtime configuration and
+diagnostics.
 
 ## Debug and release build differences
 Currently the debug will assert on any unexpected error, while the release will try to recover from it.
@@ -66,10 +70,11 @@ To record the audio output on a PC, you can connect a TRRS jack to the DAC outpu
 
 ## Usage Example
 1. **Connect IR receiver and audio hardware as per pinout above.**
-2. **Power the board and flash the firmware.**
-3. **Connect via BLE to the advertised GATT server.**
-4. **Use the CLI (serial/UART) to configure runtime parameters or monitor status.**
-5. **Send IR signals or audio; observe BLE notifications and activity LEDs.**
+2. **Flash the firmware.**
+3. **Power the receiver; it scans for and connects to the remote automatically.**
+4. **Use the J-Link RTT CLI to configure runtime parameters or monitor status.**
+5. **Send IR commands or stream audio from the remote; check the activity LEDs
+   and connected audio output.**
 
 ## Features
 - **IR Decoding:**
@@ -77,16 +82,17 @@ To record the audio output on a PC, you can connect a TRRS jack to the DAC outpu
   - Activity LED indication
 - **Voice Streaming:**
   - Up to 2 channels, 8 or 16 kHz sample rate
-  - Filtering and APCM encoding can be enabled/disabled (on the transmitter)
+  - Filtering and ADPCM encoding can be enabled/disabled (on the transmitter)
   - Output via I2S and DAC (both enabled by default)
   - Output to STDOUT for debugging
 - **BLE Communication:**
-  - Basic BLE central functionality
+  - Name-filtered scanning, GATT discovery, queued reads/writes, and
+    notifications
 - **CLI:**
-  - Serial command-line interface for runtime configuration, diagnostics, and control
+  - J-Link RTT command-line interface for runtime configuration, diagnostics, and control
 
 ## Configuration
-- All major configuration options are in `sl_system_config.h` and `config/` headers.
+- All major configuration options are in `sl_system_config.h`.
 - **IR:** FIFO depth, input pin, and active state
 - **Voice:** Channels, sample rate, encoding, output options (I2S, DAC, log)
 - **I2S:** Pinout, data width, mono/stereo, FIFO depth
@@ -106,24 +112,24 @@ The architecture is designed for clarity, maintainability, and efficient real-ti
 - **Application Layer (`app/receiver.c`):**
   - Initializes and coordinates subsystems: IR decoder, voice, activity LEDs.
   - Calls cyclic functions for IR and voice processing.
-- **IR Decoder (`drivers/sl_ir_nec_decoder.c`):**
+- **IR Decoder (`drivers/ir_nec_decoder/sl_ir_nec_decoder.c`):**
   - Captures and decodes NEC protocol IR signals using hardware timers and FIFO buffering.
   - Signals IR activity to the LED module.
   - Passes decoded commands to the application layer.
 - **Voice Module (`app/voice.c`):**
-  - Manages audio capture and decoding (ADPCM).
-  - Handles BLE streaming of audio data to I2S, DAC, or standard output.
+  - Receives audio over BLE and decodes ADPCM when enabled.
+  - Sends decoded audio to I2S, DAC, or standard output.
   - Supports runtime configuration via CLI.
-- **BLE Stack (`drivers/sl_ble.c`, `autogen/gatt_db.c`):**
-  - Implements GATT server for IR and voice data transfer.
+- **BLE Stack (`drivers/ble/sl_ble.c`):**
+  - Implements the BLE central and remote GATT client.
   - Handles BLE events, notifications, and connection management.
 - **CLI (`cli.c`):**
   - Provides a serial command-line interface for runtime configuration, diagnostics, and control.
   - Exposes commands for voice, BLE, and system settings.
-- **Activity LEDs (`drivers/sl_activity_led.c`):**
+- **Activity LEDs (`drivers/leds/sl_activity_led.c`):**
   - Indicates BLE and IR activity with configurable timeouts.
 - **Configuration:**
-  - All key parameters are defined in `sl_system_config.h` and `config/` headers.
+  - All key parameters are defined in `sl_system_config.h`.
   - Most settings can be changed at build time or via CLI at runtime.
 
 ```mermaid
@@ -160,7 +166,7 @@ graph TB
 **Notes:**
 - The main loop alternates between system actions, application cyclic processing, and power management.
 - IR and voice modules operate independently but can be configured and monitored via CLI.
-- BLE notifications are sent for both IR and voice events.
+- IR commands are decoded locally. BLE key and voice notifications come from the remote.
 - Activity LEDs provide immediate feedback for IR and BLE operations.
 
 ---
@@ -188,12 +194,15 @@ flowchart TD
 ```
 
 ### BLE Service Architecture
+The receiver discovers services on the transmitter. See the transmitter's
+[GATT configuration](../transmitter_app/config/btconf/gatt_configuration.btconf)
+for the complete UUID and characteristic definitions.
 
 ```mermaid
 graph LR
     subgraph "GATT Database"
         subgraph "Voice Service"
-            VS[Voice Service UUID<br/>0x10ADB39E...]
+            VS[Voice Service UUID<br/>b7ef1193...]
             VAD[Audio Data<br/>Notify]
             VSR[Sample Rate<br/>Read/Write]
             VFE[Filter Enable<br/>Read/Write]
@@ -203,7 +212,7 @@ graph LR
         end
 
         subgraph "Test Service"
-            TS[Test Service UUID<br/>0x78DF4D62...]
+            TS[Test Service UUID<br/>2a32831d...]
             TB[Battery Level<br/>Read/Notify]
             TBT[Battery Measure Time<br/>Read/Write]
             TVR[Voice Record<br/>Write]
@@ -214,6 +223,24 @@ graph LR
             TKF[Key Force<br/>Write]
             TA[Accelerometer<br/>Read/Notify]
             TAT[Accel Threshold<br/>Read/Write]
+            TIS[IMU Sampling Start<br/>Read/Write]
+        end
+
+        subgraph "Key Service"
+            KS[Key Status<br/>Notify]
+            KC[Key Config<br/>Read/Write]
+        end
+
+        subgraph "IMU Service"
+            ISD[IMU Sensor Data<br/>Read/Notify]
+            ISC[IMU Sensor Config<br/>Read]
+        end
+
+        subgraph "Control Service"
+            CB[Buzzer<br/>Read/Write]
+            CIE[IMU Sampling Enable<br/>Read/Write]
+            CAW[Audio Wake Enable<br/>Read/Write]
+            CVA[Voice AI Enable<br/>Read/Write]
         end
 
         subgraph "Standard Services"
@@ -240,10 +267,11 @@ graph LR
     TS --> TKF
     TS --> TA
     TS --> TAT
+    TS --> TIS
 ```
 
 ## Dependencies
-- Silicon Labs Simplicity SDK 2024.12.2
+- Silicon Labs Simplicity SDK (version pinned in [`sisdk.version`](../../sisdk.version))
 - J-Link RTT (for CLI)
 - Commander tool (for flashing)
 
@@ -251,5 +279,5 @@ graph LR
 - [Bluetooth Documentation](https://docs.silabs.com/bluetooth/latest/)
 - [UG103.14: Bluetooth LE Fundamentals](https://www.silabs.com/documents/public/user-guides/ug103-14-fundamentals-ble.pdf)
 - [QSG169: Bluetooth SDK v3.x Quick Start Guide](https://www.silabs.com/documents/public/quick-start-guides/qsg169-bluetooth-sdk-v3x-quick-start-guide.pdf)
-- [UG434: Silicon Labs Bluetooth ® C Application Developer's Guide for SDK v3.x](https://www.silabs.com/documents/public/user-guides/ug434-bluetooth-c-soc-dev-guide-sdk-v3x.pdf)
+- [UG434: Silicon Labs Bluetooth (R) C Application Developer's Guide for SDK v3.x](https://www.silabs.com/documents/public/user-guides/ug434-bluetooth-c-soc-dev-guide-sdk-v3x.pdf)
 - [Bluetooth Training](https://www.silabs.com/support/training/bluetooth)

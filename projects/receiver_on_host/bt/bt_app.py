@@ -1,11 +1,14 @@
+## @file bt/bt_app.py
+# @brief BLE scanning, connection, and notification coordination.
+# @ingroup receiver_on_host
 import os
 import sys
 import threading
 import time
 from pathlib import Path
-from typing import List, Optional, Dict, TYPE_CHECKING
+from typing import List, Optional, Dict, Callable
 from audio.audio import Audio
-from audio.audio_app import AudioState
+from audio.audio_app import AudioApp, AudioState
 from bt.central import BtCentral
 from log import get_logger
 from config import Config
@@ -13,9 +16,6 @@ from ui.ui import EventType
 from ui.event_bus import EventBus
 from validation import validate_device_address, ValidationError
 from errors import BleScanError, BleConnectionError, BleConfigurationError
-
-if TYPE_CHECKING:
-    from audio.audio_app import AudioApp
 
 logger = get_logger(__name__)
 
@@ -77,6 +77,31 @@ class BtApp:
         self.remote_characteristics = remote_characteristics
         self.event_bus = event_bus
         self._last_scan_results: Dict[str, str] = {}
+        self._raw_notification_handlers: Dict[str, set[Callable[[bytes], None]]] = {}
+        self._raw_notification_handlers_lock = threading.Lock()
+
+    def register_raw_notification_handler(self, characteristic_name: str, handler: Callable[[bytes], None]) -> None:
+        uuid = self._characteristic_uuid(characteristic_name)
+        with self._raw_notification_handlers_lock:
+            self._raw_notification_handlers.setdefault(uuid, set()).add(handler)
+
+    def unregister_raw_notification_handler(self, characteristic_name: str, handler: Callable[[bytes], None]) -> None:
+        uuid = self._characteristic_uuid(characteristic_name)
+        with self._raw_notification_handlers_lock:
+            handlers = self._raw_notification_handlers.get(uuid)
+            if handlers:
+                handlers.discard(handler)
+            if not handlers:
+                self._raw_notification_handlers.pop(uuid, None)
+
+    def _characteristic_uuid(self, characteristic_name: str) -> str:
+        return self.remote_characteristics[characteristic_name]
+
+    def _dispatch_raw_notification(self, uuid: str, data: bytes) -> None:
+        with self._raw_notification_handlers_lock:
+            handlers = tuple(self._raw_notification_handlers.get(uuid, ()))
+        for handler in handlers:
+            handler(data)
 
     def scan(self) -> List[str]:
         """Scan for BLE devices and return addresses matching remote_adv_name.
@@ -135,13 +160,13 @@ class BtApp:
             data: Data payload of notification
         """
         try:
-            logger.info('NOTIFICATION: %s - %s', uuid, data.hex())
+            logger.debug('NOTIFICATION: %s (%d bytes)', uuid, len(data))
             if uuid == self.remote_characteristics['Battery']:
                 logger.debug('Processing Battery notification: %sV', int.from_bytes(data, "little") / 1_000_000.0)
                 if self.event_bus:
                     self.event_bus.publish(EventType.BATTERY_VOLTAGE, int.from_bytes(data, 'little') / 1_000_000.0)
             elif uuid == self.remote_characteristics['AudioData']:
-                logger.info('Processing AudioData notification')
+                logger.debug('Processing AudioData notification')
                 logger.debug('AudioData packet size: %d bytes, hex: %s...', len(data), data.hex()[:32])
                 logger.debug('Current AudioState.recording_active: %s', self.state.recording_active)
                 try:
@@ -241,7 +266,7 @@ class BtApp:
                 else:
                     logger.debug("KeyStatus data too short for bitmap (length=%d, need >=10)", len(data))
             else:
-                logger.warning('UNSUPPORTED UUID: %s!', uuid)
+                self._dispatch_raw_notification(uuid, data)
         except Exception as e:
             logger.error('Error processing BLE notification: %s', e)
 

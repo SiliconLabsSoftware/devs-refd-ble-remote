@@ -29,12 +29,7 @@
 /* Defines -------------------------------------------------------------------*/
 // Clock cycles and SCL hold time for bus recovery.
 #ifndef SL_I2C_RECOVER_NUM_CLOCKS
-// In release mode reset should not happen during transfer
-  #if DEBUG
-    #define SL_I2C_RECOVER_NUM_CLOCKS 10
-  #else
-    #define SL_I2C_RECOVER_NUM_CLOCKS 0
-  #endif
+  #define SL_I2C_RECOVER_NUM_CLOCKS 10
 #endif
 #ifndef SL_I2C_HOLD_TIME_US
   #define SL_I2C_HOLD_TIME_US 100
@@ -82,20 +77,20 @@ int sl_i2c_init(uint8_t i2c_number, uint32_t frequency_hz, uint32_t scl_port_pin
     CMU_ClockEnable(cmuClock_GPIO, true);
     GPIO_PinModeSet(scl_port, scl_pin, gpioModeWiredAnd, 1);
     GPIO_PinModeSet(sda_port, sda_pin, gpioModeWiredAnd, 1);
+    NVIC_SetPriority(SLI_I2C_GET_IRQN(i2c_number), SYS_CNF_IRQ_PRIO_I2C_ASYNC);
 
-    // In some situations, after a reset during an I2C transfer, the slave device may be
-    // left in an unknown state. Send 9 clock pulses to set slave in a defined state.
-    for (int clk_recovery = 0; clk_recovery < SL_I2C_RECOVER_NUM_CLOCKS; clk_recovery++) {
-      GPIO_PinOutClear(scl_port, scl_pin);
-      sl_udelay_wait(SL_I2C_HOLD_TIME_US);
-      GPIO_PinOutSet(scl_port, scl_pin);
-      sl_udelay_wait(SL_I2C_HOLD_TIME_US);
-    }
-    GPIO->I2CROUTE[i2c_number].ROUTEEN = GPIO_I2C_ROUTEEN_SDAPEN | GPIO_I2C_ROUTEEN_SCLPEN;
+    // Configure the GPIO route BEFORE calling sl_i2c_recover() so the helper
+    // can discover the SCL pin via GPIO->I2CROUTE[i].SCLROUTE
     GPIO->I2CROUTE[i2c_number].SCLROUTE = (uint32_t)(  (scl_pin << _GPIO_I2C_SCLROUTE_PIN_SHIFT)
                                                        | (scl_port << _GPIO_I2C_SCLROUTE_PORT_SHIFT));
     GPIO->I2CROUTE[i2c_number].SDAROUTE = (uint32_t)(  (sda_pin << _GPIO_I2C_SDAROUTE_PIN_SHIFT)
                                                        | (sda_port << _GPIO_I2C_SDAROUTE_PORT_SHIFT));
+    GPIO->I2CROUTE[i2c_number].ROUTEEN = GPIO_I2C_ROUTEEN_SDAPEN | GPIO_I2C_ROUTEEN_SCLPEN;
+
+#if DEBUG
+    // After a reset during an I2C transfer, the slave device may be left in an unknown state.
+    sl_i2c_recover(i2c_number);
+#endif
 
     // Initialize I2C module in Master Mode.
     I2C_Init_TypeDef i2c_init = {
@@ -108,6 +103,29 @@ int sl_i2c_init(uint8_t i2c_number, uint32_t frequency_hz, uint32_t scl_port_pin
     I2C_Init(I2C(i2c_number), &i2c_init);
   }
   return sc;
+}
+
+void sl_i2c_recover(uint8_t i2c_number)
+{
+  if (i2c_number < I2C_COUNT) {
+    uint32_t sclroute = GPIO->I2CROUTE[i2c_number].SCLROUTE;
+    GPIO_Port_TypeDef scl_port = ((sclroute & _GPIO_I2C_SCLROUTE_PORT_MASK) >> _GPIO_I2C_SCLROUTE_PORT_SHIFT);
+    uint8_t scl_pin = ((sclroute & _GPIO_I2C_SCLROUTE_PIN_MASK) >> _GPIO_I2C_SCLROUTE_PIN_SHIFT);
+    //Clear ROUTEEN so that GPIO_PinOutSet/Clear actually drive the SCL pad during toggling.
+    GPIO->I2CROUTE[i2c_number].ROUTEEN = 0;
+    // Clock SCL to set the slave into a defined state.
+    for (int clk = 0; clk < SL_I2C_RECOVER_NUM_CLOCKS; clk++) {
+      GPIO_PinOutClear(scl_port, scl_pin);
+      sl_udelay_wait(SL_I2C_HOLD_TIME_US);
+      GPIO_PinOutSet(scl_port, scl_pin);
+      sl_udelay_wait(SL_I2C_HOLD_TIME_US);
+    }
+    // Clean up any pending state the controller may have latched during the
+    // bus-fault situation, without touching the route configuration.
+    I2C(i2c_number)->CMD = I2C_CMD_ABORT | I2C_CMD_CLEARPC | I2C_CMD_CLEARTX;
+    I2C_IntClear(I2C(i2c_number), _I2C_IF_MASK);
+    GPIO->I2CROUTE[i2c_number].ROUTEEN = GPIO_I2C_ROUTEEN_SDAPEN | GPIO_I2C_ROUTEEN_SCLPEN;
+  }
 }
 
 int sl_i2c_read(uint8_t i2c_number, uint8_t device_address, void *buf, size_t buf_len)
@@ -152,7 +170,9 @@ int sl_i2c_transfer_async(uint8_t i2c_number, uint8_t device_address, sl_i2c_ope
   NVIC_ClearPendingIRQ(SLI_I2C_GET_IRQN(i2c_number));
   NVIC_EnableIRQ(SLI_I2C_GET_IRQN(i2c_number));
   int ret = sli_i2c_transfer_init(i2c_number, device_address, operation_flag, buf0, buf0_len, buf1, buf1_len);
-  if (ret != i2cTransferInProgress) {
+  if (ret == i2cTransferInProgress) {
+    ret = 0;
+  } else {
     sl_sleep_deep_enable(true);
     NVIC_DisableIRQ(SLI_I2C_GET_IRQN(i2c_number));
   }

@@ -1,3 +1,6 @@
+## @file ui/tkinter/audio_pane.py
+# @brief Tkinter audio controls pane.
+# @ingroup receiver_on_host
 import tkinter as tk
 from tkinter import ttk
 import queue

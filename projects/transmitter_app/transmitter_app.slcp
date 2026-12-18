@@ -6,60 +6,209 @@ description: |
 category: Bluetooth Examples
 filter:
 - name: Device Type
-  value: [SoC]
+  value:
+  - SoC
 - name: Project Difficulty
-  value: [Beginner]
+  value:
+  - Beginner
 - name: Wireless Technology
-  value: [Bluetooth]
+  value:
+  - Bluetooth
 package: Bluetooth
 quality: production
 readme:
-- {path: readme.md}
+- path: readme.md
 source:
-- {path: main.c}
-- {path: app.c}
-- {path: app_bm.c}
-tag: ['hardware:rf:band:2400']
+- path: main.c
+- path: app.c
+- path: app_bm.c
+tag:
+- hardware:rf:band:2400
 include:
 - path: .
   file_list:
-  - {path: app.h}
-sdk: {id: simplicity_sdk, version: 2024.12.2}
-toolchain_settings: []
+  - path: app.h
+sdk:
+  vendor: silabs
+  id: simplicity_sdk
+  version: 2026.6.1
+toolchain_settings:
+- value: -mfp16-format=ieee
+  option: gcc_compiler_option
 component:
-- {id: EFR32BG22C224F512IM40}
-- {id: app_assert}
-- {id: bluetooth_feature_connection}
-- {id: bluetooth_feature_gatt}
-- {id: bluetooth_feature_gatt_server}
-- {id: bluetooth_feature_legacy_advertiser}
-- {id: bluetooth_feature_legacy_scanner}
-- {id: bluetooth_feature_sm}
-- {id: bluetooth_feature_system}
-- {id: bluetooth_stack}
-- {id: bootloader_interface}
-- instance: [cli0]
+- condition:
+  - device_has_mvp
+  package: aiml
+  instance:
+  - keyword_spotting_on_off_v2
+  vendor: silabs
+  id: ml_model
+- condition:
+  - device_has_mvp
+  package: aiml
+  instance:
+  - keyword_spotting_on_off_v2
+  vendor: silabs
+  id: fe_audio
+- condition:
+  - device_has_mvp
+  package: aiml
+  vendor: silabs
+  id: cpp_support
+- condition:
+  - device_has_mvp
+  package: aiml
+  vendor: silabs
+  id: ml_cmsis_dsp_rfft_q15
+- package: simplicity_sdk
+  vendor: silabs
+  id: EFR32MG24B210F1536IM48
+- package: simplicity_sdk
+  vendor: silabs
+  id: app_assert
+- package: simplicity_sdk
+  vendor: silabs
+  id: memory_manager
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_connection
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_connection_role_central
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_connection_role_peripheral
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_gatt
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_gatt_server
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_legacy_advertiser
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_legacy_scanner
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_sm
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_feature_system
+- package: simplicity_sdk
+  vendor: silabs
+  id: bluetooth_stack
+- package: simplicity_sdk
+  vendor: silabs
+  id: bootloader_interface
+- package: simplicity_sdk
+  instance:
+  - cli0
+  vendor: silabs
   id: cli
-- {id: clock_manager}
-- {id: device_init}
-- {id: emlib}
-- {id: gatt_configuration}
-- {id: in_place_ota_dfu}
-- {id: iostream_rtt}
-- {id: mic_pdm_driver}
-- {id: mpu}
-- {id: rail_util_pti}
-- {id: sl_common}
-- {id: sl_system}
+- package: simplicity_sdk
+  vendor: silabs
+  id: clock_manager
+- package: simplicity_sdk
+  vendor: silabs
+  id: device_init
+- package: simplicity_sdk
+  vendor: silabs
+  id: dma_manager
+- package: simplicity_sdk
+  vendor: silabs
+  id: dma_channel
+- package: simplicity_sdk
+  vendor: silabs
+  id: emlib
+- package: simplicity_sdk
+  vendor: silabs
+  id: gatt_configuration
+- package: simplicity_sdk
+  vendor: silabs
+  id: in_place_ota_dfu
+- package: simplicity_sdk
+  vendor: silabs
+  id: iostream_rtt
+- condition:
+  - device_has_eusart
+  package: simplicity_sdk
+  vendor: silabs
+  id: mic_i2s_driver
+- condition:
+  - device_has_pdm
+  package: simplicity_sdk
+  vendor: silabs
+  id: mic_pdm_driver
+- package: simplicity_sdk
+  vendor: silabs
+  id: mpu
+- package: simplicity_sdk
+  vendor: silabs
+  id: power_manager_deepsleep
+- package: simplicity_sdk
+  vendor: silabs
+  id: sl_common
+- package: simplicity_sdk
+  vendor: silabs
+  id: sl_system_compatibility
+config_file:
+- path: simplicity_sdk_ext/tflite/keyword_spotting_on_off_v2.tflite
+  condition:
+  - device_has_mvp
+  directory: tflite
+- path: simplicity_sdk_ext/tflite/keyword_spotting_on_off_v2.mlconf
+  condition:
+  - device_has_mvp
+  directory: tflite
+  override:
+    component: ml_model
+    file_id: ml_compiler_config
+    instance: keyword_spotting_on_off_v2
 configuration:
-- {name: SL_STACK_SIZE, value: '2752'}
-- condition: [psa_crypto]
+- name: SL_APPLICATION_VERSION
+  value: '4'
+- name: SL_BT_CONFIG_USER_ADVERTISERS
+  value: '2'
+- name: SL_BT_CONFIG_BUFFER_SIZE
+  value: '10240'
+- name: SL_BT_CONFIG_MAX_TX_POWER
+  value: '70'
+- name: SL_BT_CONFIG_MAX_CONNECTIONS
+  value: '2'
+- name: SL_CLOCK_MANAGER_LFRCO_PRECISION
+  value: cmuPrecisionHigh
+- condition:
+  - device_has_mvp
+  name: SL_CLOCK_MANAGER_DEFAULT_HF_CLOCK_SOURCE
+  value: SL_CLOCK_MANAGER_DEFAULT_HF_CLOCK_SOURCE_HFRCODPLL
+- condition:
+  - device_has_mvp
+  name: SL_CLOCK_MANAGER_HFRCO_DPLL_EN
+  value: '1'
+- condition:
+  - device_has_mvp
+  name: SL_HFXO_MANAGER_SLEEPY_CRYSTAL_SUPPORT
+  value: '1'
+- name: SL_FE_AUDIO_FEATURE_GENERATION_KEYWORD_SPOTTING_ON_OFF_V2_AUDIO_GAIN
+  value: '2'
+- name: SL_STACK_SIZE
+  value: '4096'
+- condition:
+  - psa_crypto
   name: SL_PSA_KEY_USER_SLOT_COUNT
   value: '0'
 ui_hints:
   highlight:
-  - {path: config/btconf/gatt_configuration.btconf}
-  - {path: readme.md, focus: true}
+  - path: config/btconf/gatt_configuration.btconf
+  - path: readme.md
+    focus: true
+sdk_extension:
+- vendor: silabs
+  id: aiml
+  version: 3.0.1
 post_build:
-- {path: transmitter_app.slpb, profile: bt_common}
+- path: transmitter_app.slpb
+  profile: bt_common
 

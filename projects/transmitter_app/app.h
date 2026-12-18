@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file
  * @brief Application interface.
+ * @ingroup ble_remote_transmitter
  *******************************************************************************
  * # License
  * <b>Copyright 2024 Silicon Laboratories Inc. www.silabs.com</b>
@@ -33,6 +34,10 @@
 
 #include <stdbool.h>
 
+/***************************************************************************//**
+ * @defgroup ble_remote_transmitter Transmitter APIs
+ * @brief Application and driver interfaces for the embedded transmitter.
+ *****************************************************************************/
 /**************************************************************************//**
  * Application Init.
  *****************************************************************************/

@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_ble.h
  * @brief Project specific Bluetooth Low Energy (BLE) interface.
+ * @ingroup ble_remote_transmitter
  *
  * This file contains the function necessary to fulfill the Requirements of a
  * Remote Control Device.

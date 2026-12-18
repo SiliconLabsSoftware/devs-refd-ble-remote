@@ -43,23 +43,36 @@ extern "C" {
 #endif
 
 // DCDC configuration ---------------------------------------------------------
-#if HW_CNF_HW_VERSION_IS(HW_CNF_HW_VERSION_REMOTE_V1)
-  #define SYS_CNF_DCDC_BYPASS_ENABLE      1
+#define SYS_CNF_DCDC_BYPASS_ENABLE        HW_CNF_DCDC_BYPASS_ENABLE
+#if HW_CNF_HW_VERSION_IS(HW_CNF_HW_VERSION_REMOTE_V2) || HW_CNF_HW_VERSION_IS(HW_CNF_HW_VERSION_REMOTE_ADVANCED_V1)
+  #define SYS_CNF_DCDC_CMP_THRESHOLD_MV   2000 /* Rechargeable cells */
 #else
-  #define SYS_CNF_DCDC_BYPASS_ENABLE      0
+  #define SYS_CNF_DCDC_CMP_THRESHOLD_MV   2300 /* SDK default */
 #endif
 
 // NVM IDs -------------------------------------------------------------------
 #define SYS_CNF_NVM_ID_OFFS_KEY_HANDLER   0
+#define SYS_CNF_NVM_ID_OFFS_IMU_CAL       64 /* Reserved: IMU calibration data */
+
+//IRQ priority ---------------------------------------------------------------
+// Lowest priority is the highest number
+#define SYS_CNF_IRQ_PRIO_LOWEST           ((1U << __NVIC_PRIO_BITS) - 1U)
+// Neural network processing takes a long time 100-200 ms in the super loop
+// thus the microphone samples needs to be saved in an interrupt context
+// to avoid losing any sample.
+#define SYS_CNF_IRQ_PRIO_AI_MIC_BUF_SAVE  (SYS_CNF_IRQ_PRIO_LOWEST)
+// Microphone decimation runs in the dedicated SW2 software interrupt. Keep it below
+// time-critical work, while servicing each microphone ping-pong half promptly.
+#define SYS_CNF_IRQ_PRIO_MIC_DECIMATION   (SYS_CNF_IRQ_PRIO_AI_MIC_BUF_SAVE - 1U)
+// If led effect is interrupt driven the effect player will get a very low priority.
+#define SYS_CNF_IRQ_PRIO_LED_EFFECT       (SYS_CNF_IRQ_PRIO_AI_MIC_BUF_SAVE - 1)
+// I2C async transfer can be used in certain cases, this is low prio
+#define SYS_CNF_IRQ_PRIO_I2C_ASYNC        (SYS_CNF_IRQ_PRIO_LED_EFFECT - 1)
 
 // Remote (main application) configuration -----------------------------------
-// !!!Button ID is as per the schematic but with 0 based index (e.g. schematic_id - 1) !!!
-#if HW_CNF_HW_VERSION_IS(HW_CNF_HW_VERSION_THUNDERBOARD)
-  #define SYS_CNF_REMOTE_VOICE_BUTTON_ID                    3
-#else
-  #define SYS_CNF_REMOTE_VOICE_BUTTON_ID                    28
-#endif
+#define SYS_CNF_REMOTE_VOICE_BUTTON_ID                      HW_CNF_REMOTE_VOICE_BUTTON_ID
 #define SYS_CNF_REMOTE_PICK_UP_DETECTION_EN_IN_STBY         1
+#define SYS_CNF_REMOTE_ACC_WAKE_BACKLIGHT_EN                1  /* 1: accelerometer wake-up event turns on the backlight, 0: only key presses do */
 
 // Key matrix driver ----------------------------------------------------------
 #define SYS_CNF_KEY_MATRIX_CYCLE_TIME_MS                    50 /* Time between key matrix scans when a key is being pressed (otherwise will wait for GPIO IRQ)*/
@@ -85,6 +98,7 @@ extern "C" {
 }
 
 // BLE driver -----------------------------------------------------------------
+#define SYS_CNF_BLE_MAX_PAYLOAD_SIZE      (249) /* SL_BGAPI_MAX_PAYLOAD_SIZE - 7 */
 #define SYS_CNF_BLE_ADV_FAST_INTERVAL_MS  100
 #define SYS_CNF_BLE_ADV_FAST_TIMEOUT_MS   30000
 #define SYS_CNF_BLE_ADV_SLOW_INTERVAL_MS  1000
@@ -98,55 +112,88 @@ extern "C" {
 #define SYS_CNF_BLE_CONN_INTERVAL_MIN_MS  20
 #define SYS_CNF_BLE_CONN_INTERVAL_MAX_MS  20
 #define SYS_CNF_BLE_MAX_READ_SIZE         96
-#define SYS_CNF_BLE_CHARACTERISTIC_MAP {                                             \
-    [SL_BLE_CID_VOICE_AUDIO_DATA] = gattdb_voice_audio_data,                         \
-    [SL_BLE_CID_VOICE_SAMPLE_RATE] = gattdb_voice_sample_rate,                       \
-    [SL_BLE_CID_VOICE_FILTER_ENABLE] = gattdb_voice_filter_enable,                   \
-    [SL_BLE_CID_VOICE_ENCODING_ENABLE] = gattdb_voice_encoding_enable,               \
-    [SL_BLE_CID_VOICE_TRANSFER_STATUS] = gattdb_voice_transfer_status,               \
-    [SL_BLE_CID_VOICE_AUDIO_CHANNELS] = gattdb_voice_audio_channels,                 \
-    [SL_BLE_CID_KEY_STATUS] = gattdb_key_status,                                     \
-    [SL_BLE_CID_KEY_CONFIG] = gattdb_key_config,                                     \
-    [SL_BLE_CID_TEST_BATTERY] = gattdb_test_battery,                                 \
-    [SL_BLE_CID_TEST_BATTERY_MEAS_TIME] = gattdb_test_battery_meas_time,             \
-    [SL_BLE_CID_TEST_VOICE_RECORD] = gattdb_test_voice_record,                       \
-    [SL_BLE_CID_TEST_MIC_USE_LEFT] = gattdb_test_mic_use_left,                       \
-    [SL_BLE_CID_TEST_MIC_PDM_DELAY] = gattdb_test_mic_pdm_delay,                     \
-    [SL_BLE_CID_TEST_LED_TX] = gattdb_test_led_tx,                                   \
-    [SL_BLE_CID_TEST_LED_BACKLIGHT] = gattdb_test_led_backlight,                     \
-    [SL_BLE_CID_TEST_KEY_FORCE] = gattdb_test_key_force,                             \
-    [SL_BLE_CID_TEST_ACCELEROMETER] = gattdb_test_accelerometer,                     \
-    [SL_BLE_CID_TEST_ACCELEROMETER_THRESHOLD] = gattdb_test_accelerometer_threshold, \
+#define SYS_CNF_BLE_CHARACTERISTIC_MAP {                                               \
+    [SL_BLE_CID_VOICE_AUDIO_DATA] = gattdb_voice_audio_data,                           \
+    [SL_BLE_CID_VOICE_SAMPLE_RATE] = gattdb_voice_sample_rate,                         \
+    [SL_BLE_CID_VOICE_FILTER_ENABLE] = gattdb_voice_filter_enable,                     \
+    [SL_BLE_CID_VOICE_ENCODING_ENABLE] = gattdb_voice_encoding_enable,                 \
+    [SL_BLE_CID_VOICE_TRANSFER_STATUS] = gattdb_voice_transfer_status,                 \
+    [SL_BLE_CID_VOICE_AUDIO_CHANNELS] = gattdb_voice_audio_channels,                   \
+    [SL_BLE_CID_KEY_STATUS] = gattdb_key_status,                                       \
+    [SL_BLE_CID_KEY_CONFIG] = gattdb_key_config,                                       \
+    [SL_BLE_CID_TEST_BATTERY] = gattdb_test_battery,                                   \
+    [SL_BLE_CID_TEST_BATTERY_MEAS_TIME] = gattdb_test_battery_meas_time,               \
+    [SL_BLE_CID_TEST_VOICE_RECORD] = gattdb_test_voice_record,                         \
+    [SL_BLE_CID_TEST_MIC_USE_LEFT] = gattdb_test_mic_use_left,                         \
+    [SL_BLE_CID_TEST_MIC_PDM_DELAY] = gattdb_test_mic_pdm_delay,                       \
+    [SL_BLE_CID_TEST_LED_TX] = gattdb_test_led_tx,                                     \
+    [SL_BLE_CID_TEST_LED_BACKLIGHT] = gattdb_test_led_backlight,                       \
+    [SL_BLE_CID_TEST_KEY_FORCE] = gattdb_test_key_force,                               \
+    [SL_BLE_CID_TEST_ACCELEROMETER] = gattdb_test_accelerometer,                       \
+    [SL_BLE_CID_TEST_ACCELEROMETER_THRESHOLD] = gattdb_test_accelerometer_threshold,   \
+    [SL_BLE_CID_TEST_IMU_SAMPLING_START] = gattdb_test_imu_sampling_start,             \
+    [SL_BLE_CID_IMU_SENSOR_DATA] = gattdb_imu_sensor_data,                             \
+    [SL_BLE_CID_IMU_SENSOR_CONFIG] = gattdb_imu_sensor_config,                         \
+    [SL_BLE_CID_CONTROL_BUZZER] = gattdb_control_buzzer,                               \
+    [SL_BLE_CID_CONTROL_IMU_SAMPLING_ENABLE] = gattdb_control_imu_sampling_enable,     \
+    [SL_BLE_CID_CONTROL_AUDIO_WAKE_ENABLE] = gattdb_control_audio_wake_enable,         \
+    [SL_BLE_CID_CONTROL_VOICE_AI_ENABLE] = gattdb_control_voice_ai_enable,             \
+    [SL_BLE_CID_CONTROL_VOICE_AI_START_STOP] = gattdb_control_voice_ai_start_stop,     \
+    [SL_BLE_CID_CONTROL_AUDIO_WAKE_START_STOP] = gattdb_control_audio_wake_start_stop, \
+    [SL_BLE_CID_CONTROL_VOICE_AI_DETECTION] = gattdb_control_voice_ai_detection,       \
 }
-#define SYS_CNF_BLE_CHARACTERISTIC_MAP_INVERSE {                                     \
-    [gattdb_voice_audio_data] = SL_BLE_CID_VOICE_AUDIO_DATA,                         \
-    [gattdb_voice_sample_rate] = SL_BLE_CID_VOICE_SAMPLE_RATE,                       \
-    [gattdb_voice_filter_enable] = SL_BLE_CID_VOICE_FILTER_ENABLE,                   \
-    [gattdb_voice_encoding_enable] = SL_BLE_CID_VOICE_ENCODING_ENABLE,               \
-    [gattdb_voice_transfer_status] = SL_BLE_CID_VOICE_TRANSFER_STATUS,               \
-    [gattdb_voice_audio_channels] = SL_BLE_CID_VOICE_AUDIO_CHANNELS,                 \
-    [gattdb_key_status] = SL_BLE_CID_KEY_STATUS,                                     \
-    [gattdb_key_config] = SL_BLE_CID_KEY_CONFIG,                                     \
-    [gattdb_test_battery] = SL_BLE_CID_TEST_BATTERY,                                 \
-    [gattdb_test_battery_meas_time] = SL_BLE_CID_TEST_BATTERY_MEAS_TIME,             \
-    [gattdb_test_voice_record] = SL_BLE_CID_TEST_VOICE_RECORD,                       \
-    [gattdb_test_mic_use_left] = SL_BLE_CID_TEST_MIC_USE_LEFT,                       \
-    [gattdb_test_mic_pdm_delay] = SL_BLE_CID_TEST_MIC_PDM_DELAY,                     \
-    [gattdb_test_led_tx] = SL_BLE_CID_TEST_LED_TX,                                   \
-    [gattdb_test_led_backlight] = SL_BLE_CID_TEST_LED_BACKLIGHT,                     \
-    [gattdb_test_key_force] = SL_BLE_CID_TEST_KEY_FORCE,                             \
-    [gattdb_test_accelerometer] = SL_BLE_CID_TEST_ACCELEROMETER,                     \
-    [gattdb_test_accelerometer_threshold] = SL_BLE_CID_TEST_ACCELEROMETER_THRESHOLD, \
+#define SYS_CNF_BLE_CHARACTERISTIC_MAP_INVERSE {                                       \
+    [gattdb_voice_audio_data] = SL_BLE_CID_VOICE_AUDIO_DATA,                           \
+    [gattdb_voice_sample_rate] = SL_BLE_CID_VOICE_SAMPLE_RATE,                         \
+    [gattdb_voice_filter_enable] = SL_BLE_CID_VOICE_FILTER_ENABLE,                     \
+    [gattdb_voice_encoding_enable] = SL_BLE_CID_VOICE_ENCODING_ENABLE,                 \
+    [gattdb_voice_transfer_status] = SL_BLE_CID_VOICE_TRANSFER_STATUS,                 \
+    [gattdb_voice_audio_channels] = SL_BLE_CID_VOICE_AUDIO_CHANNELS,                   \
+    [gattdb_key_status] = SL_BLE_CID_KEY_STATUS,                                       \
+    [gattdb_key_config] = SL_BLE_CID_KEY_CONFIG,                                       \
+    [gattdb_test_battery] = SL_BLE_CID_TEST_BATTERY,                                   \
+    [gattdb_test_battery_meas_time] = SL_BLE_CID_TEST_BATTERY_MEAS_TIME,               \
+    [gattdb_test_voice_record] = SL_BLE_CID_TEST_VOICE_RECORD,                         \
+    [gattdb_test_mic_use_left] = SL_BLE_CID_TEST_MIC_USE_LEFT,                         \
+    [gattdb_test_mic_pdm_delay] = SL_BLE_CID_TEST_MIC_PDM_DELAY,                       \
+    [gattdb_test_led_tx] = SL_BLE_CID_TEST_LED_TX,                                     \
+    [gattdb_test_led_backlight] = SL_BLE_CID_TEST_LED_BACKLIGHT,                       \
+    [gattdb_test_key_force] = SL_BLE_CID_TEST_KEY_FORCE,                               \
+    [gattdb_test_accelerometer] = SL_BLE_CID_TEST_ACCELEROMETER,                       \
+    [gattdb_test_accelerometer_threshold] = SL_BLE_CID_TEST_ACCELEROMETER_THRESHOLD,   \
+    [gattdb_test_imu_sampling_start] = SL_BLE_CID_TEST_IMU_SAMPLING_START,             \
+    [gattdb_imu_sensor_data] = SL_BLE_CID_IMU_SENSOR_DATA,                             \
+    [gattdb_imu_sensor_config] = SL_BLE_CID_IMU_SENSOR_CONFIG,                         \
+    [gattdb_control_buzzer] = SL_BLE_CID_CONTROL_BUZZER,                               \
+    [gattdb_control_imu_sampling_enable] = SL_BLE_CID_CONTROL_IMU_SAMPLING_ENABLE,     \
+    [gattdb_control_audio_wake_enable] = SL_BLE_CID_CONTROL_AUDIO_WAKE_ENABLE,         \
+    [gattdb_control_voice_ai_enable] = SL_BLE_CID_CONTROL_VOICE_AI_ENABLE,             \
+    [gattdb_control_voice_ai_start_stop] = SL_BLE_CID_CONTROL_VOICE_AI_START_STOP,     \
+    [gattdb_control_audio_wake_start_stop] = SL_BLE_CID_CONTROL_AUDIO_WAKE_START_STOP, \
+    [gattdb_control_voice_ai_detection] = SL_BLE_CID_CONTROL_VOICE_AI_DETECTION,       \
 }
 
 // Voice ----------------------------------------------------------------------
-#define SYS_CNF_VOICE_ENCODE_SEND_STATE   1 /* Send encoding state to the host, so even after a lost package the decoding is possible (payload is increased with a few bytes) */
-#define SYS_CNF_VOICE_DEF_SAMPLE_RATE     sr_16k
-#define SYS_CNF_VOICE_DEF_CHANNELS        1
-#define SYS_CNF_VOICE_DEF_FILTER          true
-#define SYS_CNF_VOICE_DEF_ENCODE          true
-#define SYS_CNF_VOICE_DEF_DELAY           0
-#define SYS_CNF_VOICE_DEF_USE_LEFT_MIC    false
+#ifndef SYS_CNF_VOICE_AI_CONTROL_ENABLE
+  #define SYS_CNF_VOICE_AI_CONTROL_ENABLE        1 /* 0: disabled, 1: local AI available */
+#endif
+#ifndef SYS_CNF_VOICE_AI_ENABLE_AT_BOOT
+  #define SYS_CNF_VOICE_AI_ENABLE_AT_BOOT        0 /* 0: start disabled, 1: enabled at boot on supported hardware */
+#endif
+#ifndef SYS_CNF_VOICE_AI_INACTIVITY_TIMEOUT_MS
+  #define SYS_CNF_VOICE_AI_INACTIVITY_TIMEOUT_MS 10000 /* 0: AI mic alaways runs, any number stops the sampling after timeout and starts with microphone wake interrupt */
+#endif
+#define SYS_CNF_VOICE_AI_ON_BUZZER_CHIRP_COUNT   1
+#define SYS_CNF_VOICE_ENCODE_SEND_STATE          1 /* Send encoding state to the host, so even after a lost package the decoding is possible (payload is increased with a few bytes) */
+#define SYS_CNF_VOICE_DEF_SAMPLE_RATE            sr_16k
+#define SYS_CNF_VOICE_DEF_CHANNELS               1
+#define SYS_CNF_VOICE_DEF_FILTER                 true
+#define SYS_CNF_VOICE_DEF_ENCODE                 true
+#define SYS_CNF_VOICE_DEF_DELAY                  0
+#define SYS_CNF_VOICE_DEF_USE_LEFT_MIC           false
+#define SYS_CNF_AUDIO_CLASSIFIER_SAMPLE_RATE_HZ  16000U
+#define SYS_CNF_AUDIO_CLASSIFIER_CHANNELS        1U
+#define SYS_CNF_AUDIO_CLASSIFIER_CHUNK_SIZE      512U
 #if defined(HW_CNF_MIC_IO_ENABLE_PORT) && defined(HW_CNF_MIC_IO_ENABLE_PIN)
   #define SYS_CNF_VOICE_MIC_ENABLE_PORT   HW_CNF_MIC_IO_ENABLE_PORT
   #define SYS_CNF_VOICE_MIC_ENABLE_PIN    HW_CNF_MIC_IO_ENABLE_PIN
@@ -156,15 +203,15 @@ extern "C" {
 #define SYS_CNF_MIC_IO_PDM_DATA_PORT      HW_CNF_MIC_IO_PDM_DATA_PORT
 #define SYS_CNF_MIC_IO_PDM_DATA_PIN       HW_CNF_MIC_IO_PDM_DATA_PIN
 
+// Microphone audio-wake path (T5848 AAD Analog) ------------------------------
+#define SYS_CNF_MIC_WAKE_ENABLE                 1
+#define SYS_CNF_MIC_WAKE_AAD_A_LPF              0x7  // 1.1 kHz LPF (voice band)
+#define SYS_CNF_MIC_WAKE_AAD_A_TH               0x4  // 70 dB SPL trigger
+
 // IR LED ---------------------------------------------------------------------
 #define SYS_CNF_IR_TIMER_CASCADED_MODE    1 /*The demodulated signal has more stable period times if the timebases are in sync*/
-#if HW_CNF_HW_VERSION_IS(HW_CNF_HW_VERSION_THUNDERBOARD)
-  #define SYS_CNF_IR_TIMER_MODULATOR_NUM  3
-  #define SYS_CNF_IR_TIMER_CARRIER_NUM    2
-#else
-  #define SYS_CNF_IR_TIMER_MODULATOR_NUM  4
-  #define SYS_CNF_IR_TIMER_CARRIER_NUM    3
-#endif
+#define SYS_CNF_IR_TIMER_MODULATOR_NUM    HW_CNF_IR_TIMER_MODULATOR_NUM
+#define SYS_CNF_IR_TIMER_CARRIER_NUM      HW_CNF_IR_TIMER_CARRIER_NUM
 #define SYS_CNF_IR_LED_IO_PORT            HW_CNF_IR_LED_IO_PORT
 #define SYS_CNF_IR_LED_IO_PIN             HW_CNF_IR_LED_IO_PIN
 
@@ -174,7 +221,8 @@ extern "C" {
 // Accelerometer --------------------------------------------------------------
 #define SYS_CNF_ACC_WAKEUP_THRESHOLD_UG       (100 * 1000)
 #define SYS_CNF_ACC_INT_AUTO_CLEAR_EN         1
-#define SYS_CNF_ACC_INT_CLEAR_IS_MANDATORY    (HW_CNF_ACC_SENSOR_TYPE == HW_CNF_ACC_SENSOR_TYPE_ADXL367)
+#define SYS_CNF_ACC_INT_CLEAR_IS_MANDATORY    (HW_CNF_ACC_SENSOR_TYPE == HW_CNF_ACC_SENSOR_TYPE_ADXL367 \
+                                               || HW_CNF_ACC_SENSOR_TYPE == HW_CNF_ACC_SENSOR_TYPE_PASSIVE)
 #define SYS_CNF_ACC_INT_CLEAR_DELAY_MS        (SYS_CNF_LED_BACKLIGHT_TIMEOUT_MS / 2) /* Delay before clearing interrupt (to avoid frequent irq handling)*/
 // ADXL367 specific configuration ------------------------------------------
 #define SYS_CNF_ACC_ADXL367_RESOLUTION_G      2
@@ -221,6 +269,32 @@ extern "C" {
 #define SYS_CNF_ACC_ICM_20648_INT_PIN         HW_CNF_ACC_ICM_20648_INT_PIN
 #define SYS_CNF_ACC_ICM_20648_ENABLE_PORT     HW_CNF_ACC_ICM_20648_ENABLE_PORT
 #define SYS_CNF_ACC_ICM_20648_ENABLE_PIN      HW_CNF_ACC_ICM_20648_ENABLE_PIN
+// Passive tilt/vibration sensor specific configuration -----------------------
+#define SYS_CNF_ACC_PASSIVE_INT_PORT          HW_CNF_ACC_PASSIVE_INT_PORT
+#define SYS_CNF_ACC_PASSIVE_INT_PIN           HW_CNF_ACC_PASSIVE_INT_PIN
+
+// IMU ------------------------------------------------------------------------
+#define SYS_CNF_IMU_INIT_AND_ENABLE_AT_BOOT         0 /* 1 keeps the IMU initialized and sampling-enabled from boot, 0 preserves the current lazy-off behavior */
+#define SYS_CNF_IMU_WAKEUP_THRESHOLD_UG             SYS_CNF_ACC_WAKEUP_THRESHOLD_UG
+#define SYS_CNF_IMU_GYRO_ACTIVITY_THRESHOLD_MDPS    2000 /* Per-axis gyro sample delta required to report activity. */
+#define SYS_CNF_IMU_MAX_SENSOR_DATA_SIZE            SYS_CNF_BLE_MAX_PAYLOAD_SIZE
+#define SYS_CNF_IMU_START_SAMPLING_ON_MOTION        1
+#define SYS_CNF_IMU_INACTIVITY_TIMEOUT_MS           10000 /* Stop sampling after this much idle time. 0 disables the feature. */
+#define SYS_CNF_IMU_AUTO_DEINIT_TIMEOUT_MS          (2 * SYS_CNF_IMU_INACTIVITY_TIMEOUT_MS) /* Deinits IMU after this much idle time; must be > SYS_CNF_IMU_INACTIVITY_TIMEOUT_MS. 0 disable the feature */
+#define SYS_CNF_IMU_DEBUG_LOG_ENABLE                0 /* Emit a per-batch diagnostic log line from sl_imu_on_sample_batch_event */
+#if defined(HW_CNF_SS_PWR_CTRL_IMU_I2C_PORT) && defined(HW_CNF_SS_PWR_CTRL_IMU_I2C_PIN)
+  #define SYS_CNF_IMU_POWER_ENABLE_PRESENT          1
+#endif
+// LSM6DSM specific configuration ---------------------------------------------
+#define SYS_CNF_IMU_LSM6DSM_I2C_NUM                 0
+#define SYS_CNF_IMU_LSM6DSM_I2C_FREQ                I2C_FREQ_FAST_MAX
+#define SYS_CNF_IMU_LSM6DSM_STARTUP_DELAY_MS        50
+#define SYS_CNF_IMU_LSM6DSM_ACC_ODR_HZ              208  /* Allowed: 12, 26, 52, 104, 208, 416, 833, 1660, 3330, 6660. */
+#define SYS_CNF_IMU_LSM6DSM_ACC_FS_G                2    /* Allowed: 2, 4, 8, 16 */
+#define SYS_CNF_IMU_LSM6DSM_GYRO_ODR_HZ             208  /* Allowed: 12, 26, 52, 104, 208, 416, 833, 1660, 3330, 6660. */
+#define SYS_CNF_IMU_LSM6DSM_GYRO_FS_DPS             500  /* Allowed: 125, 250, 500, 1000, 2000 */
+#define SYS_CNF_IMU_LSM6DSM_FIFO_WATERMARK_SAMPLES  8    /* Number of (acc+gyro) sample pairs per batch */
+#define SYS_CNF_IMU_LSM6DSM_ACTIVITY_TIME           2    /* Number of consecutive above-threshold sample deltas required to report activity */
 
 // Deep sleep ------------------------------------------------------------------
 #if DEBUG
@@ -231,20 +305,24 @@ extern "C" {
 #define SYS_CNF_DEEP_SLEEP_IGNORE_PERIOD_PERCENT      10 // Percentage of the timeout period during which the deep sleep timer is not reset (to avoid frequent resets when remote is active)
 #define SYS_CNF_DEEP_SLEEP_PIN_LATCHING_EN            1  // Enable pin latching in EM4 mode
 #define SYS_CNF_DEEP_SLEEP_SELECTIVE_PIN_LATCHING_EN  1  // Disables not needed GPIOs in EM4 mode
+#if !HW_CNF_IMU_SLEEP_IN_EM4
+  #define _SYS_CNF_IMU_DEEP_SLEEP_PIN \
+  HW_CNF_PORT_PIN_SET(HW_CNF_IMU_LSM6DSM_INT_PORT, HW_CNF_IMU_LSM6DSM_INT_PIN),
+#else
+  #define _SYS_CNF_IMU_DEEP_SLEEP_PIN
+#endif
 #define SYS_CNF_DEEP_SLEEP_GPIO_LATCHED_PINS {  \
     _HW_CNF_KEY_MATRIX_ROWS_RAW_LIST,           \
     _HW_CNF_KEY_MATRIX_COLS_RAW_LIST,           \
     _HW_CNF_ACC_SENSOR_DEEP_SLEEP_PINS_RAW_LIST \
+    _SYS_CNF_IMU_DEEP_SLEEP_PIN                 \
 }
 
 // LED driver ------------------------------------------------------------------
-#define SYS_CNF_LED_PWM_TIMER_NUM         1
+#define SYS_CNF_LED_PWM_TIMER_NUM         HW_CNF_LED_PWM_TIMER_NUM
 // LED effect configuration ---------------------------------------------------
-#if HW_CNF_HW_VERSION_IS(HW_CNF_HW_VERSION_THUNDERBOARD)
-  #define SYS_CNF_LED_EFFECT_TIMER_NUM    4
-#else
-  #define SYS_CNF_LED_EFFECT_TIMER_NUM    2
-#endif
+#define SYS_CNF_LED_EFFECT_TIMER_NUM      HW_CNF_LED_EFFECT_TIMER_NUM
+#define SYS_CNF_LED_EFFECT_USE_DMA        !(HW_CNF_HW_FAMILY_IS_ADVANCED() && SYS_CNF_VOICE_AI_CONTROL_ENABLE)
 // LED activity ----------------------------------------------------------------
 #define SYS_CNF_LED_ACTIVITY_ENABLE       1
 #define SYS_CNF_LED_ACTIVITY_MAX_LEVEL    ((20 * UINT16_MAX) / 100)
@@ -283,15 +361,8 @@ extern "C" {
 }
 #define SYS_CNF_LED_BACKLIGHT_TIMEOUT_MS 5000
 
-// TIMER configuration check ---------------------------------------------------
- #if    SYS_CNF_LED_PWM_TIMER_NUM == SYS_CNF_IR_TIMER_MODULATOR_NUM \
-  || SYS_CNF_LED_PWM_TIMER_NUM == SYS_CNF_IR_TIMER_CARRIER_NUM      \
-  || SYS_CNF_LED_PWM_TIMER_NUM == SYS_CNF_LED_EFFECT_TIMER_NUM      \
-  || SYS_CNF_IR_TIMER_MODULATOR_NUM == SYS_CNF_IR_TIMER_CARRIER_NUM \
-  || SYS_CNF_IR_TIMER_MODULATOR_NUM == SYS_CNF_LED_EFFECT_TIMER_NUM \
-  || SYS_CNF_IR_TIMER_CARRIER_NUM == SYS_CNF_LED_EFFECT_TIMER_NUM
-  #error "Same timer was assigned to 1 or multiple components!"
-#endif
+// Buzzer ----------------------------------------------------------------------
+// Buzzer patterns are defined in sl_buzer_pattern.c/h
 
 #ifdef __cplusplus
 }

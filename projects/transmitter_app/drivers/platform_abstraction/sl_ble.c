@@ -34,11 +34,14 @@
 #else
   #define BLE_MAX_CONNECTIONS 1
 #endif
+#ifndef SYS_CNF_BLE_CONN_TIMEOUT_MS
+  #define SYS_CNF_BLE_CONN_TIMEOUT_MS   (((1 + SYS_CNF_BLE_CONN_LATENCY) * SYS_CNF_BLE_CONN_INTERVAL_MAX_MS) * 4)
+#endif
 #define BLE_ATT_ERROR_NONE              0x00 //Success
-#define BLE_ATT_ERROR_READ              0x02 //The permissions prohibit reading the attribute’s value.
-#define BLE_ATT_ERROR_WRITE             0x03 //The permissions prohibit writing the attribute’s value.
-#define BLE_ATT_ERROR_REQ_NOT_SUPPORTED 0x06 //The attribute server doesn’t support the request received from the client.
-#define BLE_ATT_ERROR_UNLIKELY_EVENT    0x0E //The ATT request encountered an unlikely error and wasn’t completed.
+#define BLE_ATT_ERROR_READ              0x02 //The permissions prohibit reading the attribute's value.
+#define BLE_ATT_ERROR_WRITE             0x03 //The permissions prohibit writing the attribute's value.
+#define BLE_ATT_ERROR_REQ_NOT_SUPPORTED 0x06 //The attribute server doesn't support the request received from the client.
+#define BLE_ATT_ERROR_UNLIKELY_EVENT    0x0E //The ATT request encountered an unlikely error and was not completed.
 
 // Private type definitions ----------------------------------------------------
 // Private function prototypes -------------------------------------------------
@@ -160,11 +163,11 @@ void sl_bt_on_event(sl_bt_msg_t *evt)
 
 static void ble_init(void)
 {
-  uint16_t max_mtu_out = 250;
+  uint16_t max_mtu_out = SYS_CNF_BLE_MAX_PAYLOAD_SIZE;
 
   sl_log_info("Performing initial setup..." SL_LOG_EOL);
   sl_status_t sc = sl_bt_gatt_server_set_max_mtu(max_mtu_out, &max_mtu_out); // Set maximal MTU for GATT Server.
-  SL_ASSERT(sc == SL_STATUS_OK && max_mtu_out == 250);
+  SL_ASSERT(sc == SL_STATUS_OK && max_mtu_out == SYS_CNF_BLE_MAX_PAYLOAD_SIZE);
 
   for (int i = 0; i < BLE_MAX_CONNECTIONS; i++) {
     ble_current_connections[i] = SL_BT_INVALID_CONNECTION_HANDLE;
@@ -214,10 +217,12 @@ static void ble_connection_change_parameters(uint8_t connection)
                                                    (SYS_CNF_BLE_CONN_INTERVAL_MIN_MS * 4) / 5,
                                                    (SYS_CNF_BLE_CONN_INTERVAL_MAX_MS * 4) / 5,
                                                    SYS_CNF_BLE_CONN_LATENCY,
-                                                   ((1 + SYS_CNF_BLE_CONN_LATENCY) * SYS_CNF_BLE_CONN_INTERVAL_MAX_MS) * 3 / 10,
+                                                   SYS_CNF_BLE_CONN_TIMEOUT_MS / 10,
                                                    0,
                                                    0xFFFF);
   SL_ASSERT(sc == SL_STATUS_OK, "Failed to set connection parameters! Error: 0x%X" SL_LOG_EOL, sc);
+  SL_STATIC_ASSERT(SYS_CNF_BLE_CONN_TIMEOUT_MS > 100, "Connection timeout must be larger than 100 ms!");
+  SL_STATIC_ASSERT(SYS_CNF_BLE_CONN_TIMEOUT_MS < 32000, "Connection timeout must be less than 32s!");
 }
 
 static uint8_t ble_connection_get_handle_index(uint8_t connection)

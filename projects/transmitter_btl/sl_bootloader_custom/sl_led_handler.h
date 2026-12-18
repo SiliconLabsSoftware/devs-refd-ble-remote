@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_led_handler.h
  * @brief LED handler header file
+ * @ingroup ble_remote_bootloader
  *******************************************************************************
  * # License
  * <b>Copyright 2021 Silicon Laboratories Inc. www.silabs.com</b>

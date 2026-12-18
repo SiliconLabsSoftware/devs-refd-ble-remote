@@ -95,7 +95,6 @@ void sl_battery_meas_init(void)
   CMU_ClockEnable(cmuClock_IADC0, true);
   CMU_ClockEnable(cmuClock_GPIO, true);
   HW_CNF_BATTERY_MEAS_ADC_BUS_ALLOC();
-  sl_pwr_ctrl_init();
 
   // Initialize IADC
   const IADC_Init_t init = BATT_MEAS_ADC_INIT;

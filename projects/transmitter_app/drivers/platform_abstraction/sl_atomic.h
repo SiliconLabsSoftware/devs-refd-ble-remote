@@ -1,6 +1,7 @@
 /***************************************************************************//**
  * @file sl_atomic.h
- * @brief
+ * @brief Public API for the sl_atomic module.
+ * @ingroup ble_remote_transmitter
  * @version 1.0.0
  *******************************************************************************
  * # License

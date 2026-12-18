@@ -1,3 +1,6 @@
+## @file audio/audio_app.py
+# @brief Audio playback and recording state coordination.
+# @ingroup receiver_on_host
 import os
 import sys
 import threading

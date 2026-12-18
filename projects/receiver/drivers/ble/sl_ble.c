@@ -18,6 +18,7 @@
 #define SL_LOG_MODULE_NAME "BT"
 #include "sl_bluetooth_config.h"
 #include "sl_bt_api.h"
+#include "sl_common.h"
 #include "assert.h"
 #include "sl_ble.h"
 #include "sl_log.h"
@@ -131,7 +132,7 @@ void sl_bt_on_event(sl_bt_msg_t *evt)
       sl_log_debug("MTU: %d" SL_LOG_EOL, evt->data.evt_gatt_mtu_exchanged.mtu);
       break;
     case sl_bt_evt_connection_closed_id:
-      sl_log_info("Connection %d closed!" SL_LOG_EOL, evt->data.evt_connection_closed.connection);
+      sl_log_info("Connection %d closed! Reaseon: 0x%X" SL_LOG_EOL, evt->data.evt_connection_closed.connection, evt->data.evt_connection_closed.reason);
       ble_current_connection = SL_BT_INVALID_CONNECTION_HANDLE;
       memset(ble_cid_notify_callback, 0, sizeof(ble_cid_notify_callback));
       ble_scan_start();

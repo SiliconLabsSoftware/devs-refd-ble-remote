@@ -24,13 +24,22 @@
 
 #include "app/user_interface/voice.h"
 #include "app/user_interface/key_handler.h"
+#include "drivers/buzzer/sl_buzzer.h"
 #include "drivers/leds/sl_ir_led.h"
+#include "drivers/imu/sl_imu.h"
+#include "drivers/microphone/sl_drv_mic_wake.h"
 
 static void cli_voice_sample_rate(sl_cli_command_arg_t *arguments);
 static void cli_voice_channels(sl_cli_command_arg_t *arguments);
 static void cli_voice_filter(sl_cli_command_arg_t *arguments);
 static void cli_voice_encoding(sl_cli_command_arg_t *arguments);
 static void cli_voice_start_stop(sl_cli_command_arg_t *arguments);
+static void cli_voice_ai_start_stop(sl_cli_command_arg_t *arguments);
+static void cli_voice_ai_enable(sl_cli_command_arg_t *arguments);
+static void cli_voice_wake_start_stop(sl_cli_command_arg_t *arguments);
+static void cli_voice_wake_enable(sl_cli_command_arg_t *arguments);
+static void cli_buzzer_start(sl_cli_command_arg_t *arguments);
+static void cli_buzzer_stop(sl_cli_command_arg_t *arguments);
 static void cli_ir_send_code(sl_cli_command_arg_t *arguments);
 static void cli_ir_send_code_ext(sl_cli_command_arg_t *arguments);
 static void cli_ir_send_code_raw(sl_cli_command_arg_t *arguments);
@@ -40,6 +49,10 @@ static void cli_key_handler_set_allowed_key_bitfield_ir(sl_cli_command_arg_t *ar
 static void cli_key_handler_set_ir_address(sl_cli_command_arg_t *args);
 static void cli_key_handler_set_ir_repeat_limit(sl_cli_command_arg_t *args);
 static void cli_key_handler_set_ir_command_table(sl_cli_command_arg_t *args);
+static void cli_imu_read_accel(sl_cli_command_arg_t *args);
+static void cli_imu_read_gyro(sl_cli_command_arg_t *args);
+static void cli_imu_sample(sl_cli_command_arg_t *args);
+static void cli_imu_enable(sl_cli_command_arg_t *args);
 
 static const sl_cli_command_info_t cli_cmd_voice_sample_rate = \
   SL_CLI_COMMAND(cli_voice_sample_rate,
@@ -70,6 +83,42 @@ static const sl_cli_command_info_t cli_cmd_voice_start_stop = \
                  "Start or stop voice functionality.",
                  "Start (1) or Stop (0) (bool)",
                  { SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_voice_ai_start_stop = \
+  SL_CLI_COMMAND(cli_voice_ai_start_stop,
+                 "Start or stop local voice-control listening.",
+                 "Start (1) or Stop (0) (bool)",
+                 { SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_voice_ai_enable = \
+  SL_CLI_COMMAND(cli_voice_ai_enable,
+                 "Enable or disable local voice-control.",
+                 "Enable (1) or Disable (0) (bool)",
+                 { SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_voice_wake_start_stop = \
+  SL_CLI_COMMAND(cli_voice_wake_start_stop,
+                 "Start or stop microphone audio-wake.",
+                 "1: start, 0: stop",
+                 { SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_voice_wake_enable = \
+  SL_CLI_COMMAND(cli_voice_wake_enable,
+                 "Enable or disable microphone audio-wake.",
+                 "Enable (1) or Disable (0) (bool)",
+                 { SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_buzzer_start = \
+  SL_CLI_COMMAND(cli_buzzer_start,
+                 "Start the buzzer.",
+                 "Repeat count (0 = infinite)",
+                 { SL_CLI_ARG_UINT8OPT, SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_buzzer_stop = \
+  SL_CLI_COMMAND(cli_buzzer_stop,
+                 "Stop the buzzer.",
+                 "",
+                 { SL_CLI_ARG_END, });
 
 static const sl_cli_command_info_t cli_cmd_ir_send_code = \
   SL_CLI_COMMAND(cli_ir_send_code,
@@ -125,12 +174,46 @@ static const sl_cli_command_info_t cli_cmd_key_handler_set_ir_command_table = \
                  "Key ID (0-63), zero based index (button ID on schematic minus 1) "  SL_CLI_UNIT_SEPARATOR "IR command (0-255)",
                  { SL_CLI_ARG_UINT8, SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
 
+static const sl_cli_command_info_t cli_cmd_imu_read_accel = \
+  SL_CLI_COMMAND(cli_imu_read_accel,
+                 "Read IMU acceleration (ug).",
+                 "",
+                 { SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_imu_read_gyro = \
+  SL_CLI_COMMAND(cli_imu_read_gyro,
+                 "Read IMU angular rate (udps).",
+                 "",
+                 { SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_imu_sample = \
+  SL_CLI_COMMAND(cli_imu_sample,
+                 "Start/stop IMU sample collection.",
+                 "1: start, 0: stop",
+                 { SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
+
+static const sl_cli_command_info_t cli_cmd_imu_enable = \
+  SL_CLI_COMMAND(cli_imu_enable,
+                 "Enable/disable the IMU.",
+                 "1: enable, 0: disable",
+                 { SL_CLI_ARG_UINT8, SL_CLI_ARG_END, });
+
 static const sl_cli_command_entry_t cli_group_table_entry_voice[] = {
   { "sample_rate", &cli_cmd_voice_sample_rate, false },
   { "channels", &cli_cmd_voice_channels, false },
   { "filter", &cli_cmd_voice_filter, false },
   { "encoding", &cli_cmd_voice_encoding, false },
   { "start_stop", &cli_cmd_voice_start_stop, false },
+  { "ai_start_stop", &cli_cmd_voice_ai_start_stop, false },
+  { "ai_enable", &cli_cmd_voice_ai_enable, false },
+  { "wake_start_stop", &cli_cmd_voice_wake_start_stop, false },
+  { "wake_enable", &cli_cmd_voice_wake_enable, false },
+  { NULL, NULL, false },
+};
+
+static const sl_cli_command_entry_t cli_group_table_entry_buzzer[] = {
+  { "start", &cli_cmd_buzzer_start, false },
+  { "stop", &cli_cmd_buzzer_stop, false },
   { NULL, NULL, false },
 };
 
@@ -151,8 +234,22 @@ static const sl_cli_command_entry_t cli_group_table_entry_key_handler[] = {
   { NULL, NULL, false },
 };
 
+static const sl_cli_command_entry_t cli_group_table_entry_imu[] = {
+  { "read_accel", &cli_cmd_imu_read_accel, false },
+  { "read_gyro", &cli_cmd_imu_read_gyro, false },
+  { "sample", &cli_cmd_imu_sample, false },
+  { "enable", &cli_cmd_imu_enable, false },
+  { NULL, NULL, false },
+};
+
 static const sl_cli_command_info_t cli_group_table_info_voice = \
   SL_CLI_COMMAND_GROUP(cli_group_table_entry_voice, "Voice commands");
+
+static const sl_cli_command_info_t cli_group_table_info_buzzer = \
+  SL_CLI_COMMAND_GROUP(cli_group_table_entry_buzzer, "Buzzer commands");
+
+static const sl_cli_command_info_t cli_group_table_info_imu = \
+  SL_CLI_COMMAND_GROUP(cli_group_table_entry_imu, "IMU commands");
 
 static const sl_cli_command_info_t cli_group_table_info_ir = \
   SL_CLI_COMMAND_GROUP(cli_group_table_entry_ir, "IR LED commands");
@@ -162,8 +259,10 @@ static const sl_cli_command_info_t cli_group_table_info_key_handler = \
 
 static const sl_cli_command_entry_t cli_command_table[] = {
   { "voice", &cli_group_table_info_voice, false },
+  { "buzzer", &cli_group_table_info_buzzer, false },
   { "ir", &cli_group_table_info_ir, false },
   { "keys", &cli_group_table_info_key_handler, false },
+  { "imu", &cli_group_table_info_imu, false },
   { NULL, NULL, false },
 };
 
@@ -220,10 +319,61 @@ static void cli_voice_start_stop(sl_cli_command_arg_t *arguments)
   bool start = (bool)sl_cli_get_argument_uint8(arguments, 0);
   sli_log("Voice %s" SL_LOG_EOL, start ? "started" : "stopped");
   if (start) {
-    voice_start();
+    voice_stream_start();
   } else {
-    voice_stop();
+    voice_stream_stop();
   }
+}
+
+static void cli_voice_ai_start_stop(sl_cli_command_arg_t *arguments)
+{
+  bool start = (bool)sl_cli_get_argument_uint8(arguments, 0);
+  sli_log("AI listening %s" SL_LOG_EOL, start ? "started" : "stopped");
+  if (start) {
+    voice_ai_start();
+  } else {
+    voice_ai_stop();
+  }
+}
+
+static void cli_voice_ai_enable(sl_cli_command_arg_t *arguments)
+{
+  bool enable = sl_cli_get_argument_uint8(arguments, 0) != 0;
+  int sc = voice_ai_set_enabled(enable);
+  sli_log("AI %s (sc=%d)" SL_LOG_EOL, enable ? "enabled" : "disabled", sc);
+}
+
+static void cli_voice_wake_start_stop(sl_cli_command_arg_t *arguments)
+{
+  bool start = sl_cli_get_argument_uint8(arguments, 0) != 0;
+  int sc = start ? sl_drv_mic_wake_start() : sl_drv_mic_wake_stop();
+  sli_log("Mic wake %s (sc=%d, cfg_ongoing=%d)" SL_LOG_EOL,
+          start ? "start" : "stop", sc, sl_drv_mic_wake_is_configuration_ongoing());
+}
+
+static void cli_voice_wake_enable(sl_cli_command_arg_t *arguments)
+{
+  bool enable = sl_cli_get_argument_uint8(arguments, 0) != 0;
+  int sc = sl_drv_mic_wake_enable(enable);
+  sli_log("Mic wake %s (sc=%d)" SL_LOG_EOL, enable ? "enabled" : "disabled", sc);
+}
+
+static void cli_buzzer_start(sl_cli_command_arg_t *arguments)
+{
+  uint8_t repeat_count = SL_BUZZER_REPEAT_COUNT_INFINITE;
+  if (sl_cli_get_argument_count(arguments) > 0) {
+    repeat_count = sl_cli_get_argument_uint8(arguments, 0);
+  }
+
+  int sc = sl_buzzer_play(&sl_buzzer_pattern_find_my_remote, repeat_count);
+  sli_log("Buzzer start (sc=%d)" SL_LOG_EOL, sc);
+}
+
+static void cli_buzzer_stop(sl_cli_command_arg_t *arguments)
+{
+  (void)arguments;
+  int sc = sl_buzzer_stop();
+  sli_log("Buzzer stop (sc=%d)" SL_LOG_EOL, sc);
 }
 
 static void cli_ir_send_code(sl_cli_command_arg_t *arguments)
@@ -316,4 +466,34 @@ static void cli_key_handler_set_ir_command_table(sl_cli_command_arg_t *args)
     int sc = key_handler_config_set(KEY_HANDLER_CONFIG_ID_IR_KEY_TO_CMD_TABLE, key_table, sizeof(key_table));
     sli_log("Set IR command table single: Key ID %d, Command %d, Result: %d" SL_LOG_EOL, key_id, command, sc);
   }
+}
+
+static void cli_imu_read_accel(sl_cli_command_arg_t *args)
+{
+  (void)args;
+  int32_t x = 0, y = 0, z = 0;
+  int sc = sl_imu_get_acceleration(&x, &y, &z);
+  sli_log("IMU accel ug: x=%ld y=%ld z=%ld (sc=%d)" SL_LOG_EOL, x, y, z, sc);
+}
+
+static void cli_imu_read_gyro(sl_cli_command_arg_t *args)
+{
+  (void)args;
+  int32_t x = 0, y = 0, z = 0;
+  int sc = sl_imu_get_angular_rate(&x, &y, &z);
+  sli_log("IMU gyro udps: x=%ld y=%ld z=%ld (sc=%d)" SL_LOG_EOL, x, y, z, sc);
+}
+
+static void cli_imu_sample(sl_cli_command_arg_t *args)
+{
+  bool on = sl_cli_get_argument_uint8(args, 0) != 0;
+  int sc = on ? sl_imu_sampling_start() : sl_imu_sampling_stop();
+  sli_log("IMU sample %s (sc=%d)" SL_LOG_EOL, on ? "start" : "stop", sc);
+}
+
+static void cli_imu_enable(sl_cli_command_arg_t *args)
+{
+  bool on = sl_cli_get_argument_uint8(args, 0) != 0;
+  int sc = sl_imu_sampling_enable(on);
+  sli_log("IMU %s (sc=%d)" SL_LOG_EOL, on ? "enable" : "disable", sc);
 }
